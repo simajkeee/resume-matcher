@@ -76,8 +76,10 @@ const handleOptimize = async () => {
 }
 
 // Restore state on mount
-import { onMounted } from 'vue'
 onMounted(() => {
+    // No warmup needed for Cloud API
+
+
     const savedResults = localStorage.getItem('analysis_results_data')
     if (savedResults) {
         results.value = JSON.parse(savedResults)

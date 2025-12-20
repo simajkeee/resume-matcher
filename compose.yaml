@@ -8,6 +8,8 @@ services:
       - "3000:3000"
     environment:
       - HOST=0.0.0.0
+    networks:
+      - resume-net
     command: sh -c "npm install && npm run dev"
     deploy:
       resources:
@@ -19,10 +21,9 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434} # Required, defaults to local internal host
-      - LLM_MODEL=llama3.2 # Default model
-    depends_on:
-      - ollama
+      - GEMINI_API_KEY=${GEMINI_API_KEY} # Required from .env
+    networks:
+      - resume-net
     develop:
       watch:
         - action: rebuild
@@ -33,17 +34,6 @@ services:
         limits:
           memory: 1G # Reserve 1GB for Go logic
 
-  ollama:
-    image: ollama/ollama:latest
-    container_name: ollama
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_storage:/root/.ollama
-    deploy:
-      resources:
-        limits:
-          memory: 4G # Reserve 4GB for Llama 3.2 (3B) or Mistral
-
-volumes:
-  ollama_storage:
+networks:
+  resume-net:
+    driver: bridge

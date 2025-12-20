@@ -1,13 +1,14 @@
 package main
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
-	"net/http"
 	"os"
 	"strings"
+
+	"google.golang.org/genai"
 )
 
 type AnalysisResult struct {
@@ -19,29 +20,17 @@ type AnalysisResult struct {
 }
 
 func AnalyzeResume(resume, jobDesc string) (*AnalysisResult, error) {
-	ollamaHost := os.Getenv("OLLAMA_HOST")
-	if ollamaHost == "" {
-		return nil, fmt.Errorf("OLLAMA_HOST environment variable is required")
+	apiKey := os.Getenv("GEMINI_API_KEY")
+	if apiKey == "" {
+		return nil, fmt.Errorf("GEMINI_API_KEY environment variable is required")
 	}
-	return analyzeResumeOllama(resume, jobDesc, ollamaHost)
-}
 
-func GenerateOptimizedResume(resume, jobDesc string) (string, error) {
-	ollamaHost := os.Getenv("OLLAMA_HOST")
-	if ollamaHost == "" {
-		return "", fmt.Errorf("OLLAMA_HOST environment variable is required")
-	}
-	return optimizeResumeOllama(resume, jobDesc, ollamaHost)
-}
-
-// OLLAMA IMPLEMENTATION
-
-type kv map[string]interface{}
-
-func analyzeResumeOllama(resume, jobDesc, host string) (*AnalysisResult, error) {
-	model := os.Getenv("LLM_MODEL")
-	if model == "" {
-		model = "llama3.2"
+	ctx := context.Background()
+	client, err := genai.NewClient(ctx, &genai.ClientConfig{
+		APIKey: apiKey,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create gemini client: %v", err)
 	}
 
 	prompt := fmt.Sprintf(`
@@ -68,39 +57,26 @@ Output STRICT JSON:
 }
 `, jobDesc, resume)
 
-	reqBody, _ := json.Marshal(kv{
-		"model":  model,
-		"prompt": prompt,
-		"stream": false,
-		"format": "json",
-		"options": kv{
-			"temperature": 0.1,  // Low temperature for factual extraction
-			"num_ctx":     4096, // Ensure enough context window
-		},
+	resp, err := client.Models.GenerateContent(ctx, "gemini-2.5-flash-lite", genai.Text(prompt), &genai.GenerateContentConfig{
+		ResponseMIMEType: "application/json",
 	})
-
-	resp, err := http.Post(fmt.Sprintf("%s/api/generate", host), "application/json", bytes.NewBuffer(reqBody))
 	if err != nil {
-		return nil, fmt.Errorf("ollama req failed: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("ollama error: %s", resp.Status)
+		return nil, fmt.Errorf("gemini generate failed: %v", err)
 	}
 
-	var ollamaResp struct {
-		Response string `json:"response"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&ollamaResp); err != nil {
-		return nil, err
+	if resp == nil || len(resp.Candidates) == 0 {
+		return nil, fmt.Errorf("gemini returned empty response")
 	}
 
-	// Parse JSON output
+	var jsonText string
+	for _, part := range resp.Candidates[0].Content.Parts {
+		jsonText += part.Text
+	}
+
 	var result AnalysisResult
-	cleaned := cleanJSON(ollamaResp.Response)
+	cleaned := cleanJSON(jsonText)
 	if err := json.Unmarshal([]byte(cleaned), &result); err != nil {
-		log.Printf("Raw LLM Response: %s", ollamaResp.Response)
+		log.Printf("Raw Gemini Response: %s", jsonText)
 		return nil, fmt.Errorf("failed to parse analysis json: %v", err)
 	}
 
@@ -109,10 +85,18 @@ Output STRICT JSON:
 	return &result, nil
 }
 
-func optimizeResumeOllama(resume, jobDesc, host string) (string, error) {
-	model := os.Getenv("LLM_MODEL")
-	if model == "" {
-		model = "llama3.2"
+func GenerateOptimizedResume(resume, jobDesc string) (string, error) {
+	apiKey := os.Getenv("GEMINI_API_KEY")
+	if apiKey == "" {
+		return "", fmt.Errorf("GEMINI_API_KEY environment variable is required")
+	}
+
+	ctx := context.Background()
+	client, err := genai.NewClient(ctx, &genai.ClientConfig{
+		APIKey: apiKey,
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to create gemini client: %v", err)
 	}
 
 	prompt := fmt.Sprintf(`
@@ -128,26 +112,21 @@ JOB DESCRIPTION:
 %s
 `, resume, jobDesc)
 
-	reqBody, _ := json.Marshal(kv{
-		"model":  model,
-		"prompt": prompt,
-		"stream": false,
-	})
-
-	resp, err := http.Post(fmt.Sprintf("%s/api/generate", host), "application/json", bytes.NewBuffer(reqBody))
+	resp, err := client.Models.GenerateContent(ctx, "gemini-2.5-flash-lite", genai.Text(prompt), nil)
 	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	var ollamaResp struct {
-		Response string `json:"response"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&ollamaResp); err != nil {
-		return "", err
+		return "", fmt.Errorf("gemini optimization failed: %v", err)
 	}
 
-	return ollamaResp.Response, nil
+	if resp == nil || len(resp.Candidates) == 0 {
+		return "", fmt.Errorf("gemini returned empty response")
+	}
+
+	var resultText string
+	for _, part := range resp.Candidates[0].Content.Parts {
+		resultText += part.Text
+	}
+
+	return resultText, nil
 }
 
 func cleanJSON(input string) string {
