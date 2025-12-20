@@ -1,0 +1,47 @@
+<div class="p-8 animate-fade-in-up">
+    <div class="flex items-center justify-between mb-8">
+        <h2 class="text-2xl font-bold text-slate-800">Match Analysis</h2>
+        <div class="flex items-center">
+            <span class="text-sm font-medium text-slate-500 mr-2">Score:</span>
+            <!-- Color the score based on value (mock logic in backend could handle this, but simple JS/CSS here for now or just static color) -->
+            <span class="text-3xl font-bold text-indigo-600">{{.Score}}%</span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div class="bg-red-50 rounded-xl p-6 border border-red-100">
+            <h3 class="text-lg font-semibold text-red-800 mb-4 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z">
+                    </path>
+                </svg>
+                Missing Keywords
+            </h3>
+            <ul class="space-y-2">
+                {{range .MissingKeywords}}
+                <li class="flex items-center text-red-700">
+                    <svg class="w-4 h-4 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                    {{.}}
+                </li>
+                {{else}}
+                <li class="text-sm text-slate-500 italic">No critical keywords missing! Great job!</li>
+                {{end}}
+            </ul>
+        </div>
+
+        <div class="bg-indigo-50 rounded-xl p-6 border border-indigo-100">
+            <h3 class="text-lg font-semibold text-indigo-800 mb-4 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+                AI Suggestion
+            </h3>
+            <p class="text-indigo-700 leading-relaxed">{{.Suggestion}}</p>
+        </div>
+    </div>
+</div>
