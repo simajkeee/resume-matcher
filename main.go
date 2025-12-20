@@ -12,6 +12,7 @@ func main() {
 
 	http.HandleFunc("/", HomeHandler)
 	http.HandleFunc("/analyze", AnalyzeHandler)
+	http.HandleFunc("/optimize", OptimizeHandler)
 
 	log.Println("Server executing on http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
