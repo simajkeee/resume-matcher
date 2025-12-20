@@ -1,3 +1,5 @@
 .idea
 PLAN.md
 .env
+frontend/.nuxt
+frontend/node_modules

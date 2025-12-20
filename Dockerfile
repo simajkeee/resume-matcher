@@ -28,7 +28,7 @@ RUN apk --no-cache add ca-certificates
 COPY --from=builder /app/resume-matcher .
 
 # Copy templates
-COPY templates ./templates
+
 
 # Expose port
 EXPOSE 8080

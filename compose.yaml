@@ -1,15 +1,49 @@
 services:
-  app:
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    environment:
+      - HOST=0.0.0.0
+    command: sh -c "npm install && npm run dev"
+    deploy:
+      resources:
+        limits:
+          memory: 512M # Frontend is light
+
+  resume-matcher-app:
     build: .
     ports:
       - "8080:8080"
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - OLLAMA_HOST=${OLLAMA_HOST:-http://ollama:11434} # Required, defaults to local internal host
+      - LLM_MODEL=llama3.2 # Default model
+    depends_on:
+      - ollama
     develop:
       watch:
-        - action: sync
-          path: ./templates
-          target: /app/templates
         - action: rebuild
           path: .
           target: /app
+    deploy:
+      resources:
+        limits:
+          memory: 1G # Reserve 1GB for Go logic
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_storage:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: 4G # Reserve 4GB for Llama 3.2 (3B) or Mistral
+
+volumes:
+  ollama_storage:
