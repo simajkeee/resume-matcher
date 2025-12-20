@@ -12,6 +12,7 @@ type AnalysisResult struct {
 	Score           int      `json:"score"`
 	MissingKeywords []string `json:"missing_keywords"`
 	Suggestion      string   `json:"suggestion"`
+	RewrittenResume string   `json:"rewritten_resume"`
 }
 
 func AnalyzeResume(resume, jobDesc string) (*AnalysisResult, error) {
@@ -42,7 +43,8 @@ Output STRICT JSON with the following structure:
 {
   "score": <0-100 integer representing match percent>,
   "missing_keywords": [<array of strings of critical missing technical skills or hard requirements found in JD but not in Resume>],
-  "suggestion": "<string: A specific, actionable advice to improve the resume for this role>"
+  "suggestion": "<string: A specific, actionable advice to improve the resume for this role>",
+  "rewritten_resume": "<string: A complete rewrite of the resume text, incorporating the missing keywords and applying the suggestions naturally. Keep the original format/structure but optimize the content.>"
 }
 `, resume, jobDesc)
 
