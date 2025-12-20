@@ -25,6 +25,41 @@
             display: block;
         }
     </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const resumeInput = document.getElementById('resume');
+            const jobDescInput = document.getElementById('job_desc');
+
+            if (localStorage.getItem('resume_text')) {
+                resumeInput.value = localStorage.getItem('resume_text');
+            }
+            if (localStorage.getItem('job_desc_text')) {
+                jobDescInput.value = localStorage.getItem('job_desc_text');
+            }
+
+            const resultsDiv = document.getElementById('results');
+            if (localStorage.getItem('analysis_results')) {
+                resultsDiv.innerHTML = localStorage.getItem('analysis_results');
+                htmx.process(resultsDiv);
+            }
+
+            resumeInput.addEventListener('input', function () {
+                localStorage.setItem('resume_text', this.value);
+            });
+            jobDescInput.addEventListener('input', function () {
+                localStorage.setItem('job_desc_text', this.value);
+            });
+
+            document.body.addEventListener('htmx:afterSwap', function (evt) {
+                if (evt.detail.target.id === 'results') {
+                    localStorage.setItem('analysis_results', document.getElementById('results').innerHTML);
+                }
+                else if (evt.detail.target.id === 'optimization-container') {
+                    localStorage.setItem('analysis_results', document.getElementById('results').innerHTML);
+                }
+            });
+        });
+    </script>
 </head>
 
 <body class="bg-slate-50 text-slate-900 min-h-screen">
