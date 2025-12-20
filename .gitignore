@@ -1,5 +1,6 @@
 .idea
-PLAN.md
+.vscode
 .env
+PLAN.md
 frontend/.nuxt
 frontend/node_modules

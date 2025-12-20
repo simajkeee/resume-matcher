@@ -5,21 +5,47 @@
         <div class="flex-shrink-0 flex items-center">
           <h1 class="text-xl font-bold text-gray-900">Resume Matcher</h1>
         </div>
-        <div>
-          <button @click="isLoginOpen = true" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+        <div v-if="!isLoggedIn">
+          <button @click="openLogin" class="text-gray-600 hover:text-gray-900 px-4 py-2 text-sm font-medium transition-colors mr-2">
             Login
           </button>
+          <button @click="openSignup" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+            Sign Up
+          </button>
+        </div>
+        <div v-else class="flex items-center gap-4">
+            <span class="text-sm font-medium text-gray-700">Welcome!</span>
+            <button @click="handleLogout" class="text-red-500 hover:text-red-700 text-sm font-medium transition-colors">
+                Logout
+            </button>
         </div>
       </div>
     </div>
 
     <!-- Login Modal -->
-    <LoginModal :is-open="isLoginOpen" @close="isLoginOpen = false" />
+    <LoginModal :is-open="isAuthOpen" :initial-mode="authMode" @close="isAuthOpen = false" />
   </header>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
 
-const isLoginOpen = ref(false)
+const isAuthOpen = ref(false)
+const authMode = ref<'login' | 'signup'>('login')
+
+const { isLoggedIn, logout } = useUser()
+
+const openLogin = () => {
+    authMode.value = 'login'
+    isAuthOpen.value = true
+}
+
+const openSignup = () => {
+    authMode.value = 'signup'
+    isAuthOpen.value = true
+}
+
+const handleLogout = () => {
+    logout()
+}
 </script>

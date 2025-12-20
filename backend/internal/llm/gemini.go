@@ -1,4 +1,4 @@
-package main
+package llm
 
 import (
 	"context"
@@ -57,7 +57,7 @@ Output STRICT JSON:
 }
 `, jobDesc, resume)
 
-	resp, err := client.Models.GenerateContent(ctx, "gemini-2.5-flash-lite", genai.Text(prompt), &genai.GenerateContentConfig{
+	resp, err := client.Models.GenerateContent(ctx, "gemini-2.0-flash", genai.Text(prompt), &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
 	})
 	if err != nil {
@@ -112,7 +112,7 @@ JOB DESCRIPTION:
 %s
 `, resume, jobDesc)
 
-	resp, err := client.Models.GenerateContent(ctx, "gemini-2.5-flash-lite", genai.Text(prompt), nil)
+	resp, err := client.Models.GenerateContent(ctx, "gemini-2.0-flash", genai.Text(prompt), nil)
 	if err != nil {
 		return "", fmt.Errorf("gemini optimization failed: %v", err)
 	}

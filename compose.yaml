@@ -17,11 +17,27 @@ services:
           memory: 512M # Frontend is light
 
   resume-matcher-app:
-    build: .
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: resume-matcher-app
+    restart: always
     ports:
       - "8080:8080"
+      - "4000:4000"
+    security_opt:
+      - "seccomp:unconfined"
+    cap_add:
+      - SYS_PTRACE
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY} # Required from .env
+      - POSTGRES_USER=resume_user
+      - POSTGRES_PASSWORD=resume_password
+      - POSTGRES_DB=resume_db
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - SESSION_SECRET=random_secret_string_for_testing
+      - FRONTEND_URL=http://localhost:3000
     networks:
       - resume-net
     develop:
@@ -33,7 +49,27 @@ services:
       resources:
         limits:
           memory: 1G # Reserve 1GB for Go logic
+    depends_on:
+      - postgres
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: resume-matcher-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: resume_user
+      POSTGRES_PASSWORD: resume_password
+      POSTGRES_DB: resume_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - resume-net
+    ports:
+      - "5432:5432"
 
 networks:
   resume-net:
     driver: bridge
+
+volumes:
+  postgres_data:

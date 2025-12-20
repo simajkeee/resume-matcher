@@ -22,7 +22,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useUser, useRuntimeConfig } from '#imports'
+
+const config = useRuntimeConfig()
 
 const loading = ref(false)
 const optimizing = ref(false)
@@ -34,6 +37,9 @@ const optimizedResume = ref<string | null>(null)
 const currentResume = ref('')
 const currentJobDesc = ref('')
 
+const { logout } = useUser()
+const { apiFetch } = useApi()
+
 const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
     loading.value = true
     error.value = null
@@ -43,16 +49,19 @@ const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: str
     currentJobDesc.value = jobDesc
 
     try {
-        const data = await $fetch('http://localhost:8080/api/analyze', {
+        const data = await apiFetch('/api/analyze', {
             method: 'POST',
             body: { resume, job_desc: jobDesc }
         })
         results.value = data
-        // Save results to localStorage implicitly or explicitly? 
-        // Logic for restoring results on reload:
+        // Save results to localStorage
         localStorage.setItem('analysis_results_data', JSON.stringify(data))
     } catch (err: any) {
-        error.value = err.message || 'Analysis failed. Please try again.'
+        if (err.statusCode === 401 || err.response?.status === 401) {
+             error.value = "Session expired. Please log in again."
+        } else {
+             error.value = err.message || 'Analysis failed. Please try again.'
+        }
     } finally {
         loading.value = false
     }
@@ -61,7 +70,7 @@ const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: str
 const handleOptimize = async () => {
     optimizing.value = true
     try {
-        const data: any = await $fetch('http://localhost:8080/api/optimize', {
+        const data: any = await apiFetch('/api/optimize', {
             method: 'POST',
             body: { resume: currentResume.value, job_desc: currentJobDesc.value }
         })
@@ -69,7 +78,11 @@ const handleOptimize = async () => {
         // Save optimized state
         localStorage.setItem('optimized_resume_text', data.optimized_resume)
     } catch (err: any) {
-        error.value = 'Optimization failed. ' + (err.message || '')
+        if (err.statusCode === 401 || err.response?.status === 401) {
+             error.value = "Session expired. Please log in again."
+        } else {
+            error.value = 'Optimization failed. ' + (err.message || '')
+        }
     } finally {
         optimizing.value = false
     }

@@ -13,8 +13,12 @@ RUN go mod download
 COPY . .
 
 # Build the application
-# We build all files in the current package
-RUN CGO_ENABLED=0 GOOS=linux go build -o resume-matcher .
+# We build from the cmd/server package
+# -gcflags="all=-N -l" disables optimizations for debugging (Global for this dev container)
+RUN CGO_ENABLED=0 GOOS=linux go build -gcflags="all=-N -l" -o resume-matcher ./cmd/server
+
+# Install Delve
+RUN go install github.com/go-delve/delve/cmd/dlv@latest
 
 # Run stage
 FROM alpine:latest
@@ -26,12 +30,10 @@ RUN apk --no-cache add ca-certificates
 
 # Copy binary from builder
 COPY --from=builder /app/resume-matcher .
-
-# Copy templates
-
+COPY --from=builder /go/bin/dlv /usr/local/bin/dlv
 
 # Expose port
-EXPOSE 8080
+EXPOSE 8080 4000
 
-# Run the application
+# Run application directly by default (Fast start)
 CMD ["./resume-matcher"]

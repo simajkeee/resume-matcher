@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { useHead } from '#imports'
+import { useHead, onMounted } from '#imports'
 
 useHead({
   link: [
@@ -19,5 +19,12 @@ useHead({
   style: [
     { children: 'body { font-family: "Inter", sans-serif; }' }
   ]
+})
+
+const { initAuth, fetchUser } = useUser()
+
+onMounted(() => {
+  initAuth()
+  fetchUser()
 })
 </script>

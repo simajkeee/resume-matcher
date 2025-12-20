@@ -1,10 +1,12 @@
-package main
+package handlers
 
 import (
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+
+	"resume-matcher/internal/llm"
 )
 
 func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
@@ -13,17 +15,11 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// For JSON API, we might expect JSON body, but sticking to FormValue for simplicity or consistency if frontend sends FormData.
-	// Let's assume frontend sends JSON or FormData. Nuxt useFetch usually sends JSON if body is object.
-	// But let's support FormValue for minimal change, OR switch to JSON decoding.
-	// Let's implement JSON decoding for cleaner API.
-
 	var req struct {
 		Resume  string `json:"resume"`
 		JobDesc string `json:"job_desc"`
 	}
 
-	// Try parsing as JSON first
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -31,7 +27,6 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		// Fallback to FormValue (legacy support or if using FormData)
 		req.Resume = r.FormValue("resume")
 		req.JobDesc = r.FormValue("job_desc")
 	}
@@ -42,7 +37,7 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Call Gemini
-	result, err := AnalyzeResume(req.Resume, req.JobDesc)
+	result, err := llm.AnalyzeResume(req.Resume, req.JobDesc)
 	if err != nil {
 		log.Printf("Analysis Error: %v\n", err)
 		http.Error(w, fmt.Sprintf("Analysis Failed: %v", err), http.StatusInternalServerError)
@@ -80,7 +75,7 @@ func OptimizeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	optimizedResume, err := GenerateOptimizedResume(req.Resume, req.JobDesc)
+	optimizedResume, err := llm.GenerateOptimizedResume(req.Resume, req.JobDesc)
 	if err != nil {
 		log.Printf("Optimization Error: %v\n", err)
 		http.Error(w, "Failed to generate optimized resume", http.StatusInternalServerError)
