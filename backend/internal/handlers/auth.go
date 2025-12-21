@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"time"
 
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/database"
@@ -59,23 +58,10 @@ func AuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 		database.DB.Save(&dbUser)
 	}
 
-	// Generate JWT
-	token, err := auth.GenerateToken(dbUser.ID, dbUser.Email)
-	if err != nil {
-		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
+	// Generate Token and Set Cookie
+	if !auth.AuthenticateUser(w, dbUser.ID, dbUser.Email) {
 		return
 	}
-
-	// Set HttpOnly Cookie
-	http.SetCookie(w, &http.Cookie{
-		Name:     "auth_token",
-		Value:    token,
-		Expires:  time.Now().Add(24 * time.Hour),
-		HttpOnly: true,
-		Secure:   false, // Set to true if using HTTPS in production
-		Path:     "/",
-		SameSite: http.SameSiteLaxMode,
-	})
 
 	// Redirect to Frontend without Token
 	frontendURL := os.Getenv("FRONTEND_URL")
@@ -84,4 +70,10 @@ func AuthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectURL := fmt.Sprintf("%s/?login_success=true", frontendURL)
 	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
+}
+
+func LogoutHandler(w http.ResponseWriter, r *http.Request) {
+	auth.ClearAuthCookie(w)
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully"})
 }

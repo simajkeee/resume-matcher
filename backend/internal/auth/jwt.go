@@ -2,6 +2,7 @@ package auth
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -62,4 +63,43 @@ func ValidateToken(tokenString string) (*Claims, error) {
 	}
 
 	return claims, nil
+}
+
+func SetAuthCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Expires:  time.Now().Add(24 * time.Hour),
+		HttpOnly: true,
+		Secure:   false, // TODO: Set to true in production
+		Path:     "/",
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// AuthenticateUser generates a token for the user, sets the auth cookie,
+// and handles any errors by writing to the ResponseWriter.
+// It returns true if authentication was successful, false otherwise.
+func AuthenticateUser(w http.ResponseWriter, userID uint, email string) bool {
+	token, err := GenerateToken(userID, email)
+	if err != nil {
+		http.Error(w, "Failed to generate token", http.StatusInternalServerError)
+		return false
+	}
+	SetAuthCookie(w, token)
+	return true
+}
+
+// ClearAuthCookie clears the auth token cookie
+func ClearAuthCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth_token",
+		Value:    "",
+		Expires:  time.Unix(0, 0),
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   false, // TODO: Set to true in production
+		Path:     "/",
+		SameSite: http.SameSiteLaxMode,
+	})
 }

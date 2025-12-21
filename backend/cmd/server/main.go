@@ -89,6 +89,8 @@ func main() {
 
 	http.HandleFunc("/auth/google", loggingMiddleware(googleAuth))
 	http.HandleFunc("/auth/google/callback", loggingMiddleware(googleCallback))
+	http.HandleFunc("/auth/signup", loggingMiddleware(enableCORS(handlers.SignupHandler)))
+	http.HandleFunc("/auth/logout", loggingMiddleware(enableCORS(handlers.LogoutHandler)))
 
 	log.Println("Server executing on http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))

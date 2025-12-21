@@ -1,7 +1,6 @@
 export const useUser = () => {
     const isLoggedIn = useState<boolean>('isLoggedIn', () => false)
     const user = useState<any>('user', () => null)
-    const token = useState<string | null>('token', () => null)
 
     const config = useRuntimeConfig()
 
@@ -13,9 +12,6 @@ export const useUser = () => {
             if (data) {
                 user.value = data
                 isLoggedIn.value = true
-                if (process.client) {
-                    localStorage.setItem('isLoggedIn', 'true')
-                }
             }
         } catch (e) {
             console.error("Failed to fetch user", e)
@@ -23,38 +19,56 @@ export const useUser = () => {
         }
     }
 
-    const login = (userData?: any, authToken?: string) => {
+    const login = (userData?: any) => {
         isLoggedIn.value = true
         user.value = userData || { name: 'User' }
-        if (process.client) {
-            localStorage.setItem('isLoggedIn', 'true')
+    }
+
+    const logout = async () => {
+        try {
+            await $fetch(`${config.public.apiBase}/auth/logout`, {
+                method: 'POST',
+                credentials: 'include'
+            })
+
+            isLoggedIn.value = false
+            user.value = null
+        } catch (e) {
+            console.error("Logout failed on server", e)
         }
     }
 
-    const logout = () => {
-        isLoggedIn.value = false
-        user.value = null
-        token.value = null
+    const initAuth = async () => {
         if (process.client) {
-            localStorage.removeItem('isLoggedIn')
+            await fetchUser()
         }
     }
 
-    const initAuth = () => {
-        if (process.client) {
-            if (localStorage.getItem('isLoggedIn') === 'true') {
+    const signup = async (userDetails: any) => {
+        try {
+            const data = await $fetch(`${config.public.apiBase}/auth/signup`, {
+                method: 'POST',
+                body: userDetails,
+                credentials: 'include'
+            })
+            if (data) {
+                // @ts-ignore
+                user.value = data.user
                 isLoggedIn.value = true
+                return { success: true }
             }
+        } catch (e: any) {
+            console.error("Failed to signup", e)
+            return { success: false, error: e.data || e.message }
         }
     }
 
     return {
         isLoggedIn,
         user,
-        token,
-        fetchUser, // Export this!
-        login,
+        fetchUser,
         logout,
-        initAuth
+        initAuth,
+        signup
     }
 }
