@@ -25,6 +25,5 @@ const { initAuth, fetchUser } = useUserStore()
 
 onMounted(() => {
   initAuth()
-  fetchUser()
 })
 </script>

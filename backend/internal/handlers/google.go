@@ -80,7 +80,10 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		dbUser.Provider = user.Provider
 		dbUser.ProviderID = user.UserID
 		dbUser.AvatarURL = user.AvatarURL
-		database.DB.Save(&dbUser)
+		if err := database.DB.Save(&dbUser).Error; err != nil {
+			http.Error(w, "Failed to update user", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	token, err := h.authService.Login(dbUser.Email, "")

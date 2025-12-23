@@ -1,27 +1,44 @@
 export const useApi = () => {
     const config = useRuntimeConfig()
-    const { logout } = useUserStore()
+    const { logout, fetchAccessToken } = useUserStore()
 
     const apiFetch = async (endpoint: string, options: any = {}) => {
         const url = `${config.public.apiBase}${endpoint}`
+
+        const getHeaders = () => {
+            const headers: any = { ...options.headers }
+            if (process.client) {
+                const token = localStorage.getItem('access_token')
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`
+                }
+            }
+            return headers
+        }
+
         try {
             return await $fetch(url, {
                 ...options,
-                credentials: 'include',
-                onResponseError({ response }) {
-                    if (response.status === 401) {
-                        // Auto-logout on 401
-                        logout()
-                    }
-                }
+                headers: getHeaders(),
+                credentials: 'include'
             })
         } catch (error: any) {
-            // Re-throw the error so the component can handle other status codes or show a message
-            // The 401 case is already handled via the side-effect above, 
-            // but the promise will still reject, so the component's try/catch will catch it.
-            // We might want to suppress the 401 error throw if we don't want the component to show "Session expired"
-            // AND "Analysis failed" at the same time. 
-            // However, usually we want to stop execution.
+            if (error.response?.status === 401) {
+                try {
+                    await fetchAccessToken()
+                    // Retry request with new token returned by fetchAccessToken or from localStorage
+                    return await $fetch(url, {
+                        ...options,
+                        headers: getHeaders(),
+                        credentials: 'include'
+                    })
+                } catch (e) {
+                    // If refresh failed or retry failed, logout
+                    logout()
+                    throw error
+                }
+            }
+
             throw error
         }
     }

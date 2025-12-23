@@ -35,7 +35,16 @@ func main() {
 	userRepo := models.NewUserRepository()
 	refreshTokenRepo := models.NewRefreshTokenRepository()
 	// Create services
-	authService := auth.NewAuthService(userRepo, refreshTokenRepo, os.Getenv("JWT_SECRET"), 15*time.Minute)
+	accessTokenExpiryStr := os.Getenv("ACCESS_TOKEN_EXPIRY")
+	accessTokenExpiry := 15 * time.Minute
+	if accessTokenExpiryStr != "" {
+		if d, err := time.ParseDuration(accessTokenExpiryStr); err == nil {
+			accessTokenExpiry = d
+		} else {
+			log.Printf("Invalid ACCESS_TOKEN_EXPIRY format: %v, defaulting to 15m", err)
+		}
+	}
+	authService := auth.NewAuthService(userRepo, refreshTokenRepo, os.Getenv("JWT_SECRET"), accessTokenExpiry)
 	googleAuthService := auth.NewGoogleAuthService()
 	googleAuthService.NewAuth()
 	// Create handlers
@@ -51,6 +60,7 @@ func main() {
 
 	// Public routes
 	r.HandleFunc("/api/auth/login", authHandler.Login).Methods("POST")
+	r.HandleFunc("/api/auth/logout", authHandler.Logout).Methods("POST")
 	r.HandleFunc("/api/auth/register", authHandler.Register).Methods("POST")
 	r.HandleFunc("/api/auth/refresh", authHandler.RefreshToken).Methods("POST")
 	r.HandleFunc("/api/auth/google", googleAuthHandler.GoogleAuthHandler)

@@ -36,6 +36,11 @@ func (m *MockAuthService) RefreshAccessToken(refreshTokenString string) (string,
 	return args.String(0), args.Error(1)
 }
 
+func (m *MockAuthService) RevokeRefreshToken(tokenString string) error {
+	args := m.Called(tokenString)
+	return args.Error(0)
+}
+
 func (m *MockAuthService) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 	args := m.Called(tokenString)
 	if args.Get(0) == nil {

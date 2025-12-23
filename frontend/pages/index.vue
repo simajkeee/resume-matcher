@@ -39,7 +39,6 @@ const currentJobDesc = ref('')
 
 
 const { apiFetch } = useApi()
-const { logout } = useUserStore()
 
 const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
     loading.value = true
@@ -50,7 +49,7 @@ const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: str
     currentJobDesc.value = jobDesc
 
     try {
-        const data = await apiFetch('/api/analyze', {
+        const data = await apiFetch('/analyze', {
             method: 'POST',
             body: { resume, job_desc: jobDesc }
         })
@@ -71,7 +70,7 @@ const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: str
 const handleOptimize = async () => {
     optimizing.value = true
     try {
-        const data: any = await apiFetch('/api/optimize', {
+        const data: any = await apiFetch('/optimize', {
             method: 'POST',
             body: { resume: currentResume.value, job_desc: currentJobDesc.value }
         })

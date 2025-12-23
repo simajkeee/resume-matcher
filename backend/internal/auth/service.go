@@ -22,6 +22,7 @@ type Service interface {
 	Login(email, password string) (string, error)
 	LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error)
 	RefreshAccessToken(refreshTokenString string) (string, error)
+	RevokeRefreshToken(tokenString string) error
 	ValidateToken(tokenString string) (jwt.MapClaims, error)
 	GetUserByEmailAndProvider(email, provider string) (*models.User, error)
 }
@@ -146,6 +147,11 @@ func (s *AuthService) RefreshAccessToken(refreshTokenString string) (string, err
 	}
 
 	return accessToken, nil
+}
+
+// RevokeRefreshToken marks a refresh token as revoked
+func (s *AuthService) RevokeRefreshToken(tokenString string) error {
+	return s.refreshTokenRepo.RevokeRefreshToken(tokenString)
 }
 
 // generateAccessToken creates a new JWT access token

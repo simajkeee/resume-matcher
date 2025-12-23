@@ -57,7 +57,7 @@ func (r *DBRefreshTokenRepository) CreateRefreshToken(userID uuid.UUID, ttl time
 // GetRefreshToken retrieves a refresh token by its token string
 func (r *DBRefreshTokenRepository) GetRefreshToken(tokenString string) (*RefreshToken, error) {
 	var refreshToken RefreshToken
-	if err := database.DB.First(&refreshToken, "token = ?", tokenString); err != nil {
+	if err := database.DB.First(&refreshToken, "token = ?", tokenString).Error; err != nil {
 		return nil, errors.New("token not found")
 	}
 

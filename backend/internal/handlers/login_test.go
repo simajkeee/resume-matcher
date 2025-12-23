@@ -3,8 +3,10 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"resume-matcher/internal/handlers/models"
 	"testing"
 	"time"
@@ -12,15 +14,74 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestAuthHandler_Login_Success(t *testing.T) {
+// fix tests to check new login with refresh token in cookie
+func TestAuthHandler_Login_Success_Prod(t *testing.T) {
 	// Setup
+	os.Setenv("APP_ENV", "prod")
+	os.Setenv("REFRESH_TOKEN_EXPIRY", "48h")
+	hours := time.Duration(48)
 	mockAuthService := new(MockAuthService)
 	handler := NewAuthHandler(mockAuthService)
 
 	// Mock expectations
 	expectedToken := "test-token"
 	expectedRefreshToken := "test-refresh-token"
-	mockAuthService.On("LoginWithRefresh", "test@example.com", "Password123!", 24*time.Hour).Return(expectedToken, expectedRefreshToken, nil)
+	mockAuthService.On("LoginWithRefresh", "test@example.com", "Password123!", hours*time.Hour).
+		Return(expectedToken, expectedRefreshToken, nil)
+
+	// Request
+	loginReq := models.LoginRequest{
+		Email:    "test@example.com",
+		Password: "Password123!",
+	}
+	body, _ := json.Marshal(loginReq)
+	req, _ := http.NewRequest("POST", "/api/auth/login", bytes.NewBuffer(body))
+	w := httptest.NewRecorder()
+	// Execute
+	handler.Login(w, req)
+
+	// Assertions
+	assert.Equal(t, http.StatusOK, w.Code)
+
+	var response models.LoginResponse
+	err := json.NewDecoder(w.Body).Decode(&response)
+	assert.NoError(t, err)
+	assert.Equal(t, expectedToken, response.Token)
+	mockAuthService.AssertExpectations(t)
+
+	// Verify Cookie
+	cookies := w.Result().Cookies()
+	assert.NotEmpty(t, cookies)
+	fmt.Println(cookies)
+
+	var refreshCookie *http.Cookie
+	for _, c := range cookies {
+		if c.Name == "refresh_token" {
+			refreshCookie = c
+			break
+		}
+	}
+
+	assert.NotNil(t, refreshCookie)
+	assert.Equal(t, true, refreshCookie.Secure)
+	assert.Equal(t, expectedRefreshToken, refreshCookie.Value)
+	assert.True(t, refreshCookie.HttpOnly)
+	assert.Equal(t, "/", refreshCookie.Path)
+	assert.WithinDuration(t, time.Now().Add(hours*time.Hour), refreshCookie.Expires, time.Minute)
+}
+
+func TestAuthHandler_Login_Success_Dev(t *testing.T) {
+	// Setup
+	os.Setenv("REFRESH_TOKEN_EXPIRY", "72h")
+	hours := time.Duration(72)
+	mockAuthService := new(MockAuthService)
+	handler := NewAuthHandler(mockAuthService)
+
+	// Mock expectations
+	expectedToken := "test-token"
+	expectedRefreshToken := "test-refresh-token"
+	mockAuthService.On("LoginWithRefresh", "test@example.com", "Password123!", hours*time.Hour).
+		Return(expectedToken, expectedRefreshToken, nil)
 
 	// Request
 	loginReq := models.LoginRequest{
@@ -41,8 +102,27 @@ func TestAuthHandler_Login_Success(t *testing.T) {
 	err := json.NewDecoder(w.Body).Decode(&response)
 	assert.NoError(t, err)
 	assert.Equal(t, expectedToken, response.Token)
-	assert.Equal(t, expectedRefreshToken, response.RefreshToken)
 	mockAuthService.AssertExpectations(t)
+
+	// Verify Cookie
+	cookies := w.Result().Cookies()
+	assert.NotEmpty(t, cookies)
+	fmt.Println(cookies)
+
+	var refreshCookie *http.Cookie
+	for _, c := range cookies {
+		if c.Name == "refresh_token" {
+			refreshCookie = c
+			break
+		}
+	}
+
+	assert.NotNil(t, refreshCookie)
+	assert.Equal(t, false, refreshCookie.Secure)
+	assert.Equal(t, expectedRefreshToken, refreshCookie.Value)
+	assert.True(t, refreshCookie.HttpOnly)
+	assert.Equal(t, "/", refreshCookie.Path)
+	assert.WithinDuration(t, time.Now().Add(hours*time.Hour), refreshCookie.Expires, time.Minute)
 }
 
 func TestAuthHandler_Login_InvalidEmail(t *testing.T) {
