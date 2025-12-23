@@ -20,17 +20,26 @@ type User struct {
 	LastLogin    *time.Time
 }
 
-// UserRepository handles database operations for users
-type UserRepository struct {
+// UserRepository defines the interface for user data operations
+type UserRepository interface {
+	CreateUser(email, username, passwordHash string) (*User, error)
+	GetUserByEmail(email string) (*User, error)
+	GetUserByEmailNoProvider(email string) (*User, error)
+	GetUserByEmailAndProvider(email, provider string) (*User, error)
+	GetUserByID(id uuid.UUID) (*User, error)
+}
+
+// DBUserRepository handles database operations for users
+type DBUserRepository struct {
 }
 
 // NewUserRepository creates a new user repository
-func NewUserRepository() *UserRepository {
-	return &UserRepository{}
+func NewUserRepository() UserRepository {
+	return &DBUserRepository{}
 }
 
 // CreateUser adds a new user to the database
-func (r *UserRepository) CreateUser(email, username, passwordHash string) (*User, error) {
+func (r *DBUserRepository) CreateUser(email, username, passwordHash string) (*User, error) {
 	user := &User{
 		ID:           uuid.New(),
 		Email:        email,
@@ -47,7 +56,7 @@ func (r *UserRepository) CreateUser(email, username, passwordHash string) (*User
 }
 
 // GetUserByEmail retrieves a user by their email address
-func (r *UserRepository) GetUserByEmail(email string) (*User, error) {
+func (r *DBUserRepository) GetUserByEmail(email string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ?", email).Error; err != nil {
 		return nil, err
@@ -57,7 +66,7 @@ func (r *UserRepository) GetUserByEmail(email string) (*User, error) {
 }
 
 // GetUserByEmailNoProvider retrieves a user by their email address no provider is set
-func (r *UserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
+func (r *DBUserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND provider is null", email).Error; err != nil {
 		return nil, err
@@ -66,7 +75,7 @@ func (r *UserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
 	return &user, nil
 }
 
-func (r *UserRepository) GetUserByEmailAndProvider(email, provider string) (*User, error) {
+func (r *DBUserRepository) GetUserByEmailAndProvider(email, provider string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND provider = ?", email, provider).Error; err != nil {
 		return nil, err
@@ -76,7 +85,7 @@ func (r *UserRepository) GetUserByEmailAndProvider(email, provider string) (*Use
 }
 
 // GetUserByID retrieves a user by their ID
-func (r *UserRepository) GetUserByID(id uuid.UUID) (*User, error) {
+func (r *DBUserRepository) GetUserByID(id uuid.UUID) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "id = ?", id).Error; err != nil {
 		return nil, err

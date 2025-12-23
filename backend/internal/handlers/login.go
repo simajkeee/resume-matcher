@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"time"
 )
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
@@ -20,7 +21,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := h.authService.Login(req.Email, req.Password)
+	accessToken, refreshToken, err := h.authService.LoginWithRefresh(req.Email, req.Password, 24*time.Hour)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
 			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
@@ -30,7 +31,10 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := models.LoginResponse{Token: token}
+	response := models.LoginResponse{
+		Token:        accessToken,
+		RefreshToken: refreshToken,
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)
 }

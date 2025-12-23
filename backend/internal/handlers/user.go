@@ -11,11 +11,11 @@ import (
 
 // UserHandler contains HTTP handlers for user-related endpoints
 type UserHandler struct {
-	userRepo *models.UserRepository
+	userRepo models.UserRepository
 }
 
 // NewUserHandler creates a new user handler
-func NewUserHandler(userRepo *models.UserRepository) *UserHandler {
+func NewUserHandler(userRepo models.UserRepository) *UserHandler {
 	return &UserHandler{
 		userRepo: userRepo,
 	}

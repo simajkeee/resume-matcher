@@ -1,12 +1,12 @@
 package auth
 
 import (
-	"database/sql"
 	"errors"
 	"resume-matcher/internal/models"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
 )
 
 var (
@@ -16,16 +16,26 @@ var (
 	ErrEmailInUse         = errors.New("email already in use")
 )
 
+// Service defines the interface for authentication operations
+type Service interface {
+	Register(email, username, password string) (*models.User, error)
+	Login(email, password string) (string, error)
+	LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error)
+	RefreshAccessToken(refreshTokenString string) (string, error)
+	ValidateToken(tokenString string) (jwt.MapClaims, error)
+	GetUserByEmailAndProvider(email, provider string) (*models.User, error)
+}
+
 // AuthService provides authentication functionality
 type AuthService struct {
-	userRepo         *models.UserRepository
-	refreshTokenRepo *models.RefreshTokenRepository
+	userRepo         models.UserRepository
+	refreshTokenRepo models.RefreshTokenRepository
 	jwtSecret        []byte
 	accessTokenTTL   time.Duration
 }
 
 // NewAuthService creates a new authentication service
-func NewAuthService(userRepo *models.UserRepository, refreshTokenRepo *models.RefreshTokenRepository, jwtSecret string, accessTokenTTL time.Duration) *AuthService {
+func NewAuthService(userRepo models.UserRepository, refreshTokenRepo models.RefreshTokenRepository, jwtSecret string, accessTokenTTL time.Duration) Service {
 	return &AuthService{
 		userRepo:         userRepo,
 		refreshTokenRepo: refreshTokenRepo,
@@ -42,7 +52,7 @@ func (s *AuthService) Register(email, username, password string) (*models.User, 
 		return nil, ErrEmailInUse
 	}
 	// Only proceed if the error was "user not found"
-	if !errors.Is(err, sql.ErrNoRows) {
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 	// Hash the password
@@ -61,7 +71,7 @@ func (s *AuthService) Register(email, username, password string) (*models.User, 
 // Login authenticates a user and returns an access token
 func (s *AuthService) Login(email, password string) (string, error) {
 	// Get the user from the database
-	user, err := s.userRepo.GetUserByEmail(email)
+	user, err := s.userRepo.GetUserByEmailNoProvider(email)
 	if err != nil {
 		return "", ErrInvalidCredentials
 	}
@@ -80,7 +90,7 @@ func (s *AuthService) Login(email, password string) (string, error) {
 // LoginWithRefresh authenticates a user and returns both access and refresh tokens
 func (s *AuthService) LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
 	// Get the user from the database
-	user, err := s.userRepo.GetUserByEmail(email)
+	user, err := s.userRepo.GetUserByEmailNoProvider(email)
 	if err != nil {
 		return "", "", ErrInvalidCredentials
 	}
@@ -181,4 +191,9 @@ func (s *AuthService) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 		return claims, nil
 	}
 	return nil, ErrInvalidToken
+}
+
+// GetUserByEmailAndProvider retrieves a user by email and provider
+func (s *AuthService) GetUserByEmailAndProvider(email, provider string) (*models.User, error) {
+	return s.userRepo.GetUserByEmailAndProvider(email, provider)
 }

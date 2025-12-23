@@ -48,7 +48,6 @@ func main() {
 
 	// Middleware
 	r.Use(middleware.LoggingMiddleware)
-	r.Use(middleware.CORS)
 
 	// Public routes
 	r.HandleFunc("/api/auth/login", authHandler.Login).Methods("POST")
@@ -70,5 +69,5 @@ func main() {
 		port = "8080"
 	}
 	log.Printf("Server starting on port %s", port)
-	log.Fatal(http.ListenAndServe(":"+port, r))
+	log.Fatal(http.ListenAndServe(":"+port, middleware.CORS(r)))
 }

@@ -10,11 +10,11 @@ import (
 
 // AuthHandler contains HTTP handlers for authentication
 type AuthHandler struct {
-	authService *auth.AuthService
+	authService auth.Service
 }
 
 // NewAuthHandler creates a new auth handler
-func NewAuthHandler(authService *auth.AuthService) *AuthHandler {
+func NewAuthHandler(authService auth.Service) *AuthHandler {
 	return &AuthHandler{
 		authService: authService,
 	}

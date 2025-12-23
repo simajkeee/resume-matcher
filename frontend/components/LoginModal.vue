@@ -10,8 +10,12 @@
         </button>
       </div>
 
+      <div v-if="successMessage" class="mb-4 p-3 bg-green-50 text-green-700 rounded-lg text-sm text-center">
+        {{ successMessage }}
+      </div>
+
       <div v-if="isSignup">
-        <SignupForm @success="close" />
+        <SignupForm @success="handleSignupSuccess" />
       </div>
       <div v-else>
         <LoginForm @success="close" />
@@ -41,17 +45,28 @@ const emit = defineEmits<{
 
 const mode = ref<'login' | 'signup'>('login')
 const isSignup = computed(() => mode.value === 'signup')
+const successMessage = ref('')
 
 // Update internal mode if prop changes (when opening)
 watch(() => props.initialMode, (newMode) => {
-    if (newMode) mode.value = newMode
+    if (newMode) {
+        mode.value = newMode
+        successMessage.value = '' // Clear message when reopening
+    }
 }, { immediate: true })
 
 const close = () => {
   emit('close')
+  successMessage.value = ''
 }
 
 const toggleMode = () => {
     mode.value = mode.value === 'login' ? 'signup' : 'login'
+    successMessage.value = '' // Clear message when toggling manually
+}
+
+const handleSignupSuccess = () => {
+    successMessage.value = "Account created successfully! Please login."
+    mode.value = 'login'
 }
 </script>

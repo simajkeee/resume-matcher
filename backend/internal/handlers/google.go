@@ -14,10 +14,10 @@ import (
 )
 
 type GoogleAuthHandler struct {
-	authService *auth.AuthService
+	authService auth.Service
 }
 
-func NewGoogleAuthHandler(authService *auth.AuthService) *GoogleAuthHandler {
+func NewGoogleAuthHandler(authService auth.Service) *GoogleAuthHandler {
 	return &GoogleAuthHandler{
 		authService: authService,
 	}
@@ -49,6 +49,8 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 	var dbUser models.User
 	result := database.DB.Where("email = ?", user.Email).First(&dbUser)
 
+	// Check if user exists
+	_, err = h.authService.GetUserByEmailAndProvider(user.Email, "google")
 	username := user.Name
 	if username == "" {
 		username = user.Email

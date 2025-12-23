@@ -126,9 +126,10 @@ const handleSubmit = async () => {
 
   // Call API
   const apiResult = await userSignup({
-      name: name.value,
+      username: name.value,
       email: email.value,
-      password: password.value
+      password: password.value,
+      confirm_password: confirmPassword.value
   })
   
   if (apiResult.success) {

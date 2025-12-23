@@ -17,8 +17,8 @@ COPY . .
 # -gcflags="all=-N -l" disables optimizations for debugging (Global for this dev container)
 RUN CGO_ENABLED=0 GOOS=linux go build -gcflags="all=-N -l" -o resume-matcher ./cmd/server
 
-# Install Delve
-RUN go install github.com/go-delve/delve/cmd/dlv@latest
+# Install Delve with retry/fallback to direct proxy
+RUN go install github.com/go-delve/delve/cmd/dlv@latest || (go env -w GOPROXY=direct && go install github.com/go-delve/delve/cmd/dlv@latest)
 
 # Run stage
 FROM alpine:latest

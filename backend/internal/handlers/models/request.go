@@ -36,9 +36,10 @@ type LoginRequest struct {
 }
 
 type RegisterRequest struct {
-	Email    string `json:"email" validate:"required,email"`
-	Username string `json:"username" validate:"required,min=3"`
-	Password string `json:"password" validate:"required,min=8,password_complexity"`
+	Email           string `json:"email" validate:"required,email"`
+	Username        string `json:"username" validate:"required,min=3"`
+	Password        string `json:"password" validate:"required,min=8,password_complexity"`
+	ConfirmPassword string `json:"confirm_password" validate:"required,min=8,password_complexity"`
 }
 
 type ResumeJobRequest struct {

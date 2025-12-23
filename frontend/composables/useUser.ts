@@ -46,17 +46,13 @@ export const useUser = () => {
 
     const signup = async (userDetails: any) => {
         try {
-            const data = await $fetch(`${config.public.apiBase}/auth/signup`, {
+            await $fetch(`${config.public.apiBase}/auth/register`, {
                 method: 'POST',
                 body: userDetails,
                 credentials: 'include'
             })
-            if (data) {
-                // @ts-ignore
-                user.value = data.user
-                isLoggedIn.value = true
-                return { success: true }
-            }
+
+            return { success: true }
         } catch (e: any) {
             console.error("Failed to signup", e)
             return { success: false, error: e.data || e.message }
