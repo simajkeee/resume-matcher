@@ -21,7 +21,7 @@ useHead({
   ]
 })
 
-const { initAuth, fetchUser } = useUser()
+const { initAuth, fetchUser } = useUserStore()
 
 onMounted(() => {
   initAuth()

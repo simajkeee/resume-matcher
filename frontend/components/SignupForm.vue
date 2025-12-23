@@ -57,11 +57,12 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
-import { useUser, useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from '#imports'
 import { z } from 'zod'
 
 const config = useRuntimeConfig()
-const { signup: userSignup } = useUser()
+const userStore = useUserStore()
+const { signup: userSignup } = userStore
 
 const emit = defineEmits<{
   (e: 'success'): void

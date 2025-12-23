@@ -29,11 +29,14 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { storeToRefs } from 'pinia'
 
 const isAuthOpen = ref(false)
 const authMode = ref<'login' | 'signup'>('login')
 
-const { isLoggedIn, logout } = useUser()
+const userStore = useUserStore()
+const { isLoggedIn } = storeToRefs(userStore)
+const { logout } = userStore
 
 const openLogin = () => {
     authMode.value = 'login'

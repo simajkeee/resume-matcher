@@ -1,6 +1,6 @@
 export const useApi = () => {
     const config = useRuntimeConfig()
-    const { logout } = useUser()
+    const { logout } = useUserStore()
 
     const apiFetch = async (endpoint: string, options: any = {}) => {
         const url = `${config.public.apiBase}${endpoint}`

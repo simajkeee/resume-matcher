@@ -1,7 +1,8 @@
-export const useUser = () => {
-    const isLoggedIn = useState<boolean>('isLoggedIn', () => false)
-    const user = useState<any>('user', () => null)
+import { defineStore } from 'pinia'
 
+export const useUserStore = defineStore('user', () => {
+    const isLoggedIn = ref(false)
+    const user = ref<any>(null)
     const config = useRuntimeConfig()
 
     const fetchUser = async () => {
@@ -19,23 +20,29 @@ export const useUser = () => {
         }
     }
 
-    const login = (userData?: any) => {
-        isLoggedIn.value = true
-        user.value = userData || { name: 'User' }
+    const login = async (loginData: any) => {
+        const { token: access_token } = await $fetch(`${config.public.apiBase}/auth/login`, {
+            method: 'POST',
+            body: loginData,
+            credentials: 'include'
+        })
+
+        localStorage.setItem('access_token', access_token)
     }
 
     const logout = async () => {
-        try {
-            await $fetch(`${config.public.apiBase}/auth/logout`, {
-                method: 'POST',
-                credentials: 'include'
-            })
+        console.log('logged out')
+        // try {
+        //     await $fetch(`${config.public.apiBase}/auth/logout`, {
+        //         method: 'POST',
+        //         credentials: 'include'
+        //     })
 
-            isLoggedIn.value = false
-            user.value = null
-        } catch (e) {
-            console.error("Logout failed on server", e)
-        }
+        //     isLoggedIn.value = false
+        //     user.value = null
+        // } catch (e) {
+        //     console.error("Logout failed on server", e)
+        // }
     }
 
     const initAuth = async () => {
@@ -63,8 +70,9 @@ export const useUser = () => {
         isLoggedIn,
         user,
         fetchUser,
+        login,
         logout,
         initAuth,
         signup
     }
-}
+})

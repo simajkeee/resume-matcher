@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useUser, useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from '#imports'
 
 const config = useRuntimeConfig()
 
@@ -37,8 +37,9 @@ const optimizedResume = ref<string | null>(null)
 const currentResume = ref('')
 const currentJobDesc = ref('')
 
-const { logout } = useUser()
+
 const { apiFetch } = useApi()
+const { logout } = useUserStore()
 
 const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
     loading.value = true

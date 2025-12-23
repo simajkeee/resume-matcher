@@ -36,10 +36,10 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useUser, useRuntimeConfig } from '#imports'
+import { useRuntimeConfig } from '#imports'
 
 const config = useRuntimeConfig()
-const { login } = useUser()
+const { login } = useUserStore()
 
 const emit = defineEmits<{
   (e: 'success'): void
@@ -62,7 +62,7 @@ const handleSubmit = async () => {
     // And useUser has a dummy `login` function that just sets state.
     // So for now, I will just call that dummy login function locally and emit success.
     
-    login({ email: email.value, name: 'User' }) // Dummy login
+    login({ email: email.value, password: password.value })
     emit('success')
 }
 </script>

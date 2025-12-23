@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
 	"time"
@@ -21,7 +22,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, refreshToken, err := h.authService.LoginWithRefresh(req.Email, req.Password, 24*time.Hour)
+	// Get refresh token expiry from env
+	expiryStr := os.Getenv("REFRESH_TOKEN_EXPIRY")
+	expiryDuration := 24 * time.Hour
+	if expiryStr != "" {
+		if d, err := time.ParseDuration(expiryStr); err == nil {
+			expiryDuration = d
+		}
+	}
+
+	accessToken, refreshToken, err := h.authService.LoginWithRefresh(req.Email, req.Password, expiryDuration)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
 			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
@@ -31,9 +41,18 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/",
+		Expires:  time.Now().Add(expiryDuration),
+		HttpOnly: true,
+		Secure:   os.Getenv("APP_ENV") == "prod",
+		SameSite: http.SameSiteLaxMode,
+	})
+
 	response := models.LoginResponse{
-		Token:        accessToken,
-		RefreshToken: refreshToken,
+		Token: accessToken,
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(response)

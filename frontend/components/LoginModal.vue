@@ -51,7 +51,7 @@ const successMessage = ref('')
 watch(() => props.initialMode, (newMode) => {
     if (newMode) {
         mode.value = newMode
-        successMessage.value = '' // Clear message when reopening
+        successMessage.value = ''
     }
 }, { immediate: true })
 
@@ -62,7 +62,7 @@ const close = () => {
 
 const toggleMode = () => {
     mode.value = mode.value === 'login' ? 'signup' : 'login'
-    successMessage.value = '' // Clear message when toggling manually
+    successMessage.value = ''
 }
 
 const handleSignupSuccess = () => {
