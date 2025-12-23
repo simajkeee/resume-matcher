@@ -6,20 +6,12 @@ import (
 	"log"
 	"net/http"
 
+	"resume-matcher/internal/handlers/models"
 	"resume-matcher/internal/llm"
 )
 
 func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req struct {
-		Resume  string `json:"resume"`
-		JobDesc string `json:"job_desc"`
-	}
-
+	var req models.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -49,16 +41,7 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func OptimizeHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req struct {
-		Resume  string `json:"resume"`
-		JobDesc string `json:"job_desc"`
-	}
-
+	var req models.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

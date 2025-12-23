@@ -1,30 +1,49 @@
+// handlers/user.go
 package handlers
 
 import (
 	"encoding/json"
 	"net/http"
-
-	"resume-matcher/internal/database"
+	apiModels "resume-matcher/internal/handlers/models"
 	"resume-matcher/internal/middleware"
 	"resume-matcher/internal/models"
 )
 
-// GetCurrentUser returns the currently authenticated user's details
-func GetCurrentUser(w http.ResponseWriter, r *http.Request) {
-	// UserID should be in context from AuthMiddleware
-	userID, ok := r.Context().Value(middleware.UserIDKey).(uint)
+// UserHandler contains HTTP handlers for user-related endpoints
+type UserHandler struct {
+	userRepo *models.UserRepository
+}
+
+// NewUserHandler creates a new user handler
+func NewUserHandler(userRepo *models.UserRepository) *UserHandler {
+	return &UserHandler{
+		userRepo: userRepo,
+	}
+}
+
+// Profile returns the authenticated user's profile
+func (h *UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from request context (set by auth middleware)
+	userID, ok := middleware.GetUserID(r)
 	if !ok {
-		http.Error(w, "User ID not found in context", http.StatusUnauthorized)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
 
-	var user models.User
-	if err := database.DB.First(&user, userID).Error; err != nil {
+	// Get user from database
+	user, err := h.userRepo.GetUserByID(userID)
+	if err != nil {
 		http.Error(w, "User not found", http.StatusNotFound)
 		return
 	}
 
-	// Don't send everything back? struct will marshal what has json tags.
-	// basic fields are fine.
-	json.NewEncoder(w).Encode(user)
+	// Return user profile (excluding sensitive data)
+	response := apiModels.UserResponse{
+		ID:       user.ID.String(),
+		Email:    user.Email,
+		Username: user.Username,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(response)
 }

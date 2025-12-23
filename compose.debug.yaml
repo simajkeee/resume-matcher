@@ -6,3 +6,4 @@ services:
       - "seccomp:unconfined"
     cap_add:
       - SYS_PTRACE
+    command: ["dlv", "--listen=:4000", "--headless=true", "--api-version=2", "--accept-multiclient", "--log", "exec", "./resume-matcher"]

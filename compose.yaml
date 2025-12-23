@@ -24,11 +24,6 @@ services:
     restart: always
     ports:
       - "8080:8080"
-      - "4000:4000"
-    security_opt:
-      - "seccomp:unconfined"
-    cap_add:
-      - SYS_PTRACE
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY} # Required from .env
       - POSTGRES_USER=resume_user

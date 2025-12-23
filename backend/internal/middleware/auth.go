@@ -1,51 +1,74 @@
+// middleware/auth.go
 package middleware
 
 import (
 	"context"
 	"net/http"
+	"resume-matcher/internal/auth"
 	"strings"
 
-	"resume-matcher/internal/auth"
+	"github.com/google/uuid"
 )
 
+// Key type for context values
 type contextKey string
 
-const UserIDKey contextKey = "userID"
+const (
+	// UserIDKey is the key for user ID in the request context
+	UserIDKey contextKey = "userID"
+)
 
-func AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var tokenString string
-
-		// 1. Try to get from Cookie
-		cookie, err := r.Cookie("auth_token")
-		if err == nil {
-			tokenString = cookie.Value
-		}
-
-		// 2. Fallback to Header (Bearer)
-		if tokenString == "" {
+// AuthMiddleware checks JWT tokens and adds user info to the request context
+func AuthMiddleware(authService *auth.AuthService) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Extract token from Authorization header
 			authHeader := r.Header.Get("Authorization")
-			if authHeader != "" {
-				parts := strings.Split(authHeader, " ")
-				if len(parts) == 2 && parts[0] == "Bearer" {
-					tokenString = parts[1]
-				}
+			if authHeader == "" {
+				http.Error(w, "Authorization header required", http.StatusUnauthorized)
+				return
 			}
-		}
 
-		if tokenString == "" {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized)
-			return
-		}
+			// Check Bearer token format
+			parts := strings.Split(authHeader, " ")
+			if len(parts) != 2 || parts[0] != "Bearer" {
+				http.Error(w, "Invalid authorization format", http.StatusUnauthorized)
+				return
+			}
 
-		claims, err := auth.ValidateToken(tokenString)
-		if err != nil {
-			http.Error(w, "Invalid token", http.StatusUnauthorized)
-			return
-		}
+			tokenString := parts[1]
 
-		// Inject UserID into context
-		ctx := context.WithValue(r.Context(), UserIDKey, claims.UserID)
-		next(w, r.WithContext(ctx))
+			// Validate the token
+			claims, err := authService.ValidateToken(tokenString)
+			if err != nil {
+				http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
+				return
+			}
+
+			// Extract user ID from claims
+			userIDStr, ok := claims["sub"].(string)
+			if !ok {
+				http.Error(w, "Invalid token claims", http.StatusUnauthorized)
+				return
+			}
+
+			userID, err := uuid.Parse(userIDStr)
+			if err != nil {
+				http.Error(w, "Invalid user ID in token", http.StatusUnauthorized)
+				return
+			}
+
+			// Add user ID to request context
+			ctx := context.WithValue(r.Context(), UserIDKey, userID)
+
+			// Call the next handler with the enhanced context
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
 	}
+}
+
+// GetUserID retrieves the user ID from the request context
+func GetUserID(r *http.Request) (uuid.UUID, bool) {
+	userID, ok := r.Context().Value(UserIDKey).(uuid.UUID)
+	return userID, ok
 }
