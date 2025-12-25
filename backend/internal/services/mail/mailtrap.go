@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 )
 
 type MailtrapService struct {
@@ -40,16 +39,19 @@ type mailtrapRequest struct {
 }
 
 func (s *MailtrapService) SendVerificationEmail(to string, token string) error {
+	subject, html, text := getVerificationEmailData(token)
+	return s.sendEmail(to, subject, html, text)
+}
+
+func (s *MailtrapService) SendPasswordResetEmail(to string, token string) error {
+	subject, html, text := getPasswordResetEmailData(token)
+	return s.sendEmail(to, subject, html, text)
+}
+
+func (s *MailtrapService) sendEmail(to, subject, html, text string) error {
 	if s.apiKey == "" {
 		return errors.New("mailtrap api key is empty")
 	}
-
-	verifyURL := fmt.Sprintf("%s/verify?token=%s", os.Getenv("FRONTEND_URL"), token)
-	htmlContent := fmt.Sprintf(`
-		<h1>Verify your email</h1>
-		<p>Click the link below to verify your email address:</p>
-		<a href="%s">Verify Email</a>
-	`, verifyURL)
 
 	reqBody := mailtrapRequest{
 		From: mailtrapSender{
@@ -59,9 +61,9 @@ func (s *MailtrapService) SendVerificationEmail(to string, token string) error {
 		To: []mailtrapRecipient{
 			{Email: to},
 		},
-		Subject: "Verify your email",
-		HTML:    htmlContent,
-		Text:    fmt.Sprintf("Please verify your email: %s", verifyURL),
+		Subject: subject,
+		HTML:    html,
+		Text:    text,
 	}
 
 	jsonBytes, err := json.Marshal(reqBody)

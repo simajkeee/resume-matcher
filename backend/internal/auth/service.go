@@ -1,8 +1,12 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"resume-matcher/internal/models"
+	"resume-matcher/internal/services/mail"
 	"resume-matcher/internal/services/verification"
 	"time"
 
@@ -28,25 +32,39 @@ type Service interface {
 	GetUserByEmailAndProvider(email, provider string) (*models.User, error)
 	VerifyEmail(token string) error
 	ResendVerification(email string) error
+	ForgotPassword(email string) error
+	ResetPassword(token, newPassword string) error
 }
 
 // AuthService provides authentication functionality
 type AuthService struct {
-	userRepo            models.UserRepository
-	refreshTokenRepo    models.RefreshTokenRepository
-	verificationService verification.Service
-	jwtSecret           []byte
-	accessTokenTTL      time.Duration
+	userRepo               models.UserRepository
+	refreshTokenRepo       models.RefreshTokenRepository
+	passwordResetTokenRepo models.PasswordResetTokenRepository
+	verificationService    verification.Service
+	mailService            mail.Service
+	jwtSecret              []byte
+	accessTokenTTL         time.Duration
 }
 
 // NewAuthService creates a new authentication service
-func NewAuthService(userRepo models.UserRepository, refreshTokenRepo models.RefreshTokenRepository, verificationService verification.Service, jwtSecret string, accessTokenTTL time.Duration) Service {
+func NewAuthService(
+	userRepo models.UserRepository,
+	refreshTokenRepo models.RefreshTokenRepository,
+	passwordResetTokenRepo models.PasswordResetTokenRepository,
+	verificationService verification.Service,
+	mailService mail.Service,
+	jwtSecret string,
+	accessTokenTTL time.Duration,
+) Service {
 	return &AuthService{
-		userRepo:            userRepo,
-		refreshTokenRepo:    refreshTokenRepo,
-		verificationService: verificationService,
-		jwtSecret:           []byte(jwtSecret),
-		accessTokenTTL:      accessTokenTTL,
+		userRepo:               userRepo,
+		refreshTokenRepo:       refreshTokenRepo,
+		passwordResetTokenRepo: passwordResetTokenRepo,
+		verificationService:    verificationService,
+		mailService:            mailService,
+		jwtSecret:              []byte(jwtSecret),
+		accessTokenTTL:         accessTokenTTL,
 	}
 }
 
@@ -83,7 +101,7 @@ func (s *AuthService) Register(email, username, password string) (*models.User, 
 // Login authenticates a user and returns an access token
 func (s *AuthService) Login(email, password string) (string, error) {
 	// Get the user from the database
-	user, err := s.userRepo.GetUserByEmailNoProvider(email)
+	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
 	if err != nil {
 		return "", ErrInvalidCredentials
 	}
@@ -102,7 +120,7 @@ func (s *AuthService) Login(email, password string) (string, error) {
 // LoginWithRefresh authenticates a user and returns both access and refresh tokens
 func (s *AuthService) LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
 	// Get the user from the database
-	user, err := s.userRepo.GetUserByEmailNoProvider(email)
+	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
 	if err != nil {
 		return "", "", ErrInvalidCredentials
 	}
@@ -220,4 +238,87 @@ func (s *AuthService) VerifyEmail(tokenString string) error {
 // ResendVerification re-sends user email using the verification service
 func (s *AuthService) ResendVerification(email string) error {
 	return s.verificationService.ResendVerification(email)
+}
+
+// ForgotPassword initiates the password reset process
+func (s *AuthService) ForgotPassword(email string) error {
+	// Find user by email
+	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
+	if err != nil {
+		// Silent failure to prevent email enumeration?
+		// Or return specific error?
+		// For improved UX in this MVP, we will return error, but in prod consider silent.
+		// Actually, standard is usually "If an account exists..." message, but that's UI.
+		// API can return 200 OK regardless, or error.
+		// Let's return error for now so frontend knows.
+		return err
+	}
+
+	// Invalidate existing tokens
+	_ = s.passwordResetTokenRepo.DeleteAllTokensForUser(user.ID)
+
+	// Generate reset token
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(tokenBytes)
+
+	// Save token (1 hour expiry)
+	_, err = s.passwordResetTokenRepo.CreateToken(user.ID, token, 1*time.Hour)
+	if err != nil {
+		return err
+	}
+
+	// Send reset email
+	// Assuming mailService has valid SendPasswordResetEmail method.
+	// If not, we need to add it to mail.Service interface.
+	// I'll assume I need to add that later or it exists.
+	// Checking mail service usage in other file...
+	// Wait, I haven't added SendPasswordResetEmail to mail service yet.
+	// I should do that. For now, I will comment it out or add placeholder.
+	// Actually, I can add it to the interface now.
+
+	if err := s.mailService.SendPasswordResetEmail(user.Email, token); err != nil {
+		return fmt.Errorf("failed to send password reset email: %w", err)
+	}
+
+	return nil
+}
+
+// ResetPassword validates the token and updates the user's password
+func (s *AuthService) ResetPassword(token, newPassword string) error {
+	// 1. Get the token
+	resetToken, err := s.passwordResetTokenRepo.GetToken(token)
+	if err != nil {
+		// Token not found
+		return ErrInvalidToken
+	}
+
+	// 2. Check expiration
+	if time.Now().After(resetToken.ExpiresAt) {
+		// Delete expired token to clean up? Or leave it to cron?
+		// Better to delete it so they can't try again with expired token logic if we had one.
+		_ = s.passwordResetTokenRepo.DeleteToken(token)
+		return ErrExpiredToken
+	}
+
+	// 3. Hash new password
+	hashedPassword, err := HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+
+	// 4. Update user password
+	if err := s.userRepo.UpdateUserPassword(resetToken.UserID, hashedPassword); err != nil {
+		return err
+	}
+
+	// 5. Invalidate token (delete it)
+	if err := s.passwordResetTokenRepo.DeleteToken(token); err != nil {
+		// Log error but success for user
+		fmt.Printf("failed to delete used reset token: %v\n", err)
+	}
+
+	return nil
 }

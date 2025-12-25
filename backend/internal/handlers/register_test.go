@@ -23,9 +23,10 @@ func TestAuthHandler_Register_Success(t *testing.T) {
 	expectedUsername := "test-username"
 
 	registerRequest := models.RegisterRequest{
-		Email:    expectedEmail,
-		Username: expectedUsername,
-		Password: "Test-Password-123!",
+		Email:           expectedEmail,
+		Username:        expectedUsername,
+		Password:        "Test-Password-123!",
+		ConfirmPassword: "Test-Password-123!",
 	}
 
 	body, _ := json.Marshal(registerRequest)

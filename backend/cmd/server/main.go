@@ -30,7 +30,12 @@ func main() {
 	database.ConnectDB()
 
 	// Auto Migrate
-	err = database.DB.AutoMigrate(&models.User{}, &models.RefreshToken{}, &models.VerificationToken{})
+	err = database.DB.AutoMigrate(
+		&models.User{},
+		&models.RefreshToken{},
+		&models.VerificationToken{},
+		&models.PasswordResetToken{},
+	)
 	if err != nil {
 		log.Fatalf("Failed to auto migrate: %v", err)
 	}
@@ -39,6 +44,7 @@ func main() {
 	userRepo := models.NewUserRepository()
 	refreshTokenRepo := models.NewRefreshTokenRepository()
 	verificationTokenRepo := models.NewVerificationTokenRepository()
+	passwordResetTokenRepo := models.NewPasswordResetTokenRepository()
 	// Create services
 	accessTokenExpiryStr := os.Getenv("ACCESS_TOKEN_EXPIRY")
 	accessTokenExpiry := 15 * time.Minute
@@ -60,7 +66,15 @@ func main() {
 
 	verificationService := verification.NewVerificationService(verificationTokenRepo, userRepo, mailService)
 
-	authService := auth.NewAuthService(userRepo, refreshTokenRepo, verificationService, os.Getenv("JWT_SECRET"), accessTokenExpiry)
+	authService := auth.NewAuthService(
+		userRepo,
+		refreshTokenRepo,
+		passwordResetTokenRepo,
+		verificationService,
+		mailService,
+		os.Getenv("JWT_SECRET"),
+		accessTokenExpiry,
+	)
 	googleAuthService := auth.NewGoogleAuthService()
 	googleAuthService.NewAuth()
 	// Create handlers
@@ -98,10 +112,14 @@ func main() {
 	authRouter.Handle("/login", loginRateLimit(http.HandlerFunc(authHandler.Login))).Methods("POST")
 	authRouter.Handle("/refresh", generalRateLimit(http.HandlerFunc(authHandler.RefreshToken))).Methods("POST")
 	authRouter.Handle("/verify", generalRateLimit(http.HandlerFunc(authHandler.VerifyEmail))).Methods("GET")
-
+	authRouter.Handle("/logout", generalRateLimit(http.HandlerFunc(authHandler.Logout))).Methods("POST")
 	// Register, Resend -> Strict
 	authRouter.Handle("/register", strictRateLimit(http.HandlerFunc(authHandler.Register))).Methods("POST")
+	authRouter.Handle("/register", strictRateLimit(http.HandlerFunc(authHandler.Register))).Methods("POST")
 	authRouter.Handle("/resend-verification", strictRateLimit(http.HandlerFunc(authHandler.ResendVerification))).Methods("POST")
+	// Forgot Password -> Strict (prevent enumeration/spam)
+	authRouter.Handle("/forgot-password", strictRateLimit(http.HandlerFunc(authHandler.ForgotPassword))).Methods("POST")
+	authRouter.Handle("/change-password", strictRateLimit(http.HandlerFunc(authHandler.ResetPassword))).Methods("POST")
 
 	// Google Auth -> General
 	authRouter.Handle("/google", generalRateLimit(http.HandlerFunc(googleAuthHandler.GoogleAuthHandler)))

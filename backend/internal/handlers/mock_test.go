@@ -66,3 +66,13 @@ func (m *MockAuthService) ResendVerification(email string) error {
 	args := m.Called(email)
 	return args.Error(0)
 }
+
+func (m *MockAuthService) ForgotPassword(email string) error {
+	args := m.Called(email)
+	return args.Error(0)
+}
+
+func (m *MockAuthService) ResetPassword(token, newPassword string) error {
+	args := m.Called(token, newPassword)
+	return args.Error(0)
+}

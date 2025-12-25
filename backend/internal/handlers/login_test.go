@@ -72,6 +72,7 @@ func TestAuthHandler_Login_Success_Prod(t *testing.T) {
 
 func TestAuthHandler_Login_Success_Dev(t *testing.T) {
 	// Setup
+	os.Setenv("APP_ENV", "dev")
 	os.Setenv("REFRESH_TOKEN_EXPIRY", "72h")
 	hours := time.Duration(72)
 	mockAuthService := new(MockAuthService)

@@ -20,7 +20,7 @@ func TestAuthService_ValidateToken(t *testing.T) {
 	// We don't need real repos for ValidateToken, so passing nil is fine if we construct it carefully
 	// or we can use mocks if strictly needed, but ValidateToken only uses jwtSecret.
 	// Let's rely on NewAuthService but pass nil for repos.
-	service := NewAuthService(nil, nil, nil, secret, ttl)
+	service := NewAuthService(nil, nil, nil, nil, nil, secret, ttl)
 
 	t.Run("Valid Token", func(t *testing.T) {
 		userID := uuid.New()

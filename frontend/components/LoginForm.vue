@@ -9,6 +9,9 @@
       <label class="text-sm font-medium text-gray-700">Password</label>
       <Password name="password" :feedback="false" toggleMask class="w-full" :inputClass="'w-full'" placeholder="••••••••" />
       <Message v-if="$form.password?.invalid" severity="error" size="small" variant="simple">{{ $form.password.error.message }}</Message>
+      <div class="flex justify-end mt-1">
+        <a href="#" @click.prevent="$emit('forgot-password')" class="text-xs text-blue-600 hover:text-blue-800 font-medium">Forgot your password? Reset</a>
+      </div>
     </div>
     
     <Message v-if="globalError" severity="error" size="small" variant="simple">{{ globalError }}</Message>
@@ -42,12 +45,14 @@ import { Form } from '@primevue/forms';
 import { zodResolver } from '@primevue/forms/resolvers/zod';
 import { z } from 'zod';
 import { useRuntimeConfig, useUserStore } from '#imports'
+import { emailSchema } from '@/utils/validation'
 
 const config = useRuntimeConfig()
 const { login } = useUserStore()
 
 const emit = defineEmits<{
   (e: 'success'): void
+  (e: 'forgot-password'): void
 }>()
 
 const globalError = ref('')
@@ -55,7 +60,7 @@ const loading = ref(false)
 
 const resolver = zodResolver(
     z.object({
-        email: z.email("Invalid email address"),
+        email: emailSchema,
         password: z.string().min(1, "Password is required")
     })
 );

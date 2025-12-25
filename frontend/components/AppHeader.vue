@@ -28,8 +28,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue' // Added onMounted
 import { storeToRefs } from 'pinia'
+import { useRoute, useRouter } from 'vue-router' // Added hooks
+
+const route = useRoute()
+const router = useRouter()
 
 const isAuthOpen = ref(false)
 const authMode = ref<'login' | 'signup'>('login')
@@ -51,4 +55,21 @@ const openSignup = () => {
 const handleLogout = () => {
     logout()
 }
+
+import { watch } from 'vue'
+
+const checkLoginQuery = () => {
+    if (route.query.login === 'true') {
+        openLogin()
+        router.replace({ query: { ...route.query, login: undefined } })
+    }
+}
+
+onMounted(() => {
+    checkLoginQuery()
+})
+
+watch(() => route.query.login, () => {
+    checkLoginQuery()
+})
 </script>

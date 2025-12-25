@@ -1,9 +1,6 @@
 package mail
 
 import (
-	"fmt"
-	"os"
-
 	"github.com/resend/resend-go/v2"
 )
 
@@ -21,23 +18,23 @@ func NewResendService(apiKey, from string) Service {
 }
 
 func (s *ResendService) SendVerificationEmail(to string, token string) error {
-	verifyURL := fmt.Sprintf("%s/verify?token=%s", os.Getenv("FRONTEND_URL"), token)
-	htmlContent := fmt.Sprintf(`
-		<h1>Verify your email</h1>
-		<p>Click the link below to verify your email address:</p>
-		<a href="%s">Verify Email</a>
-	`, verifyURL)
+	subject, html, _ := getVerificationEmailData(token)
+	return s.sendEmail(to, subject, html)
+}
 
+func (s *ResendService) SendPasswordResetEmail(to string, token string) error {
+	subject, html, _ := getPasswordResetEmailData(token)
+	return s.sendEmail(to, subject, html)
+}
+
+func (s *ResendService) sendEmail(to, subject, html string) error {
 	params := &resend.SendEmailRequest{
 		From:    s.from,
 		To:      []string{to},
-		Subject: "Verify your email",
-		Html:    htmlContent,
+		Subject: subject,
+		Html:    html,
 	}
 
 	_, err := s.client.Emails.Send(params)
-	if err != nil {
-		return err
-	}
-	return nil
+	return err
 }

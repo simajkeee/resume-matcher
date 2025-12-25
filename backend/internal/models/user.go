@@ -25,10 +25,11 @@ type User struct {
 type UserRepository interface {
 	CreateUser(email, username, passwordHash string) (*User, error)
 	GetUserByEmail(email string) (*User, error)
-	GetUserByEmailNoProvider(email string) (*User, error)
+	GetVerifiedUserByEmailNoProvider(email string) (*User, error)
 	GetUserByEmailAndProvider(email, provider string) (*User, error)
 	GetUnverifiedUserByEmailNoProvider(email string) (*User, error)
 	GetUserByID(id uuid.UUID) (*User, error)
+	UpdateUserPassword(id uuid.UUID, passwordHash string) error
 	UpdateUserVerified(id uuid.UUID, verified bool) error
 }
 
@@ -68,8 +69,8 @@ func (r *DBUserRepository) GetUserByEmail(email string) (*User, error) {
 	return &user, nil
 }
 
-// GetUserByEmailNoProvider retrieves a user by their email address no provider is set
-func (r *DBUserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
+// GetVerifiedUserByEmailNoProvider retrieves a user by their email address no provider is set
+func (r *DBUserRepository) GetVerifiedUserByEmailNoProvider(email string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND is_verified = true AND provider is null", email).Error; err != nil {
 		return nil, err
@@ -105,6 +106,11 @@ func (r *DBUserRepository) GetUserByID(id uuid.UUID) (*User, error) {
 	}
 
 	return &user, nil
+}
+
+// UpdateUserPassword updates the password hash of a user
+func (r *DBUserRepository) UpdateUserPassword(id uuid.UUID, passwordHash string) error {
+	return database.DB.Model(&User{}).Where("id = ?", id).Update("password_hash", passwordHash).Error
 }
 
 // UpdateUserVerified updates the verification status of a user

@@ -1,39 +1,49 @@
 <template>
-  <div class="flex items-center justify-center min-h-screen bg-surface-50 dark:bg-surface-950">
-    <div class="w-full max-w-md p-8 bg-surface-0 dark:bg-surface-900 rounded-xl shadow-lg border border-surface-200 dark:border-surface-700 text-center">
+  <div class="flex items-center justify-center w-full">
+    <div class="w-full max-w-md text-center space-y-6">
       
       <div v-if="loading" class="flex flex-col items-center gap-4">
         <i class="pi pi-spinner animate-spin text-4xl text-primary-500"></i>
-        <h2 class="text-xl font-semibold text-surface-900 dark:text-surface-0">Verifying your email...</h2>
-        <p class="text-surface-600 dark:text-surface-400">Please wait while we confirm your email address.</p>
+        <h2 class="text-xl font-semibold text-gray-900">Verifying your email...</h2>
+        <p class="text-gray-600">Please wait while we confirm your email address.</p>
       </div>
 
       <div v-else-if="error" class="flex flex-col items-center gap-4">
         <i class="pi pi-times-circle text-4xl text-red-500"></i>
-        <h2 class="text-xl font-semibold text-surface-900 dark:text-surface-0">Verification Failed</h2>
-        <p class="text-surface-600 dark:text-surface-400">{{ error }}</p>
-        <Button label="Back to Login" @click="router.push('/')" severity="secondary" class="mt-4" />
+        <h2 class="text-xl font-semibold text-gray-900">Verification Failed</h2>
+        <p class="text-gray-600">{{ error }}</p>
+        <Button label="Back to Login" @click="router.push('/?login=true')" severity="secondary" class="mt-4" />
       </div>
 
       <div v-else class="flex flex-col items-center gap-4">
         <i class="pi pi-check-circle text-4xl text-green-500"></i>
-        <h2 class="text-xl font-semibold text-surface-900 dark:text-surface-0">Email Verified!</h2>
-        <p class="text-surface-600 dark:text-surface-400">Your email has been successfully verified. Redirecting to login...</p>
+        <h2 class="text-xl font-semibold text-gray-900">Email Verified!</h2>
+        <p class="text-gray-600">Verification successful. Redirecting to the login form.</p>
+        <Button label="Go to Login" @click="router.push('/?login=true')" class="mt-4" />
       </div>
 
     </div>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useRuntimeConfig, definePageMeta } from '#imports'
+
 const route = useRoute()
 const router = useRouter()
+const config = useRuntimeConfig()
+
+definePageMeta({
+  layout: 'auth'
+})
 
 const loading = ref(true)
 const error = ref('')
 
 onMounted(async () => {
-  const token = route.query.token
+  const token = route.query.token as string
 
   if (!token) {
     error.value = 'Missing verification token.'
@@ -42,18 +52,7 @@ onMounted(async () => {
   }
 
   try {
-    const config = useRuntimeConfig()
-    // Assuming backend URL is handled via proxy or direct URL. 
-    // Since we are creating a "simple" page and might not have proxy set up in nuxt.config yet, 
-    // we'll try to reach the backend directly using localhost:8080 or public runtime config if available.
-    // However, looking at nuxt.config.ts earlier, I didn't see proxy setup.
-    // Ideally user store has the login action with the URL. 
-    
-    // Let's use a standard fetch to the backend.
-    const backendUrl = 'http://localhost:8080' // Default if not in config
-    // In a real app, use config.public.backendUrl
-    
-    const response = await fetch(`${backendUrl}/api/auth/verify?token=${token}`, {
+    const response = await fetch(`${config.public.apiBase}/auth/verify?token=${token}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json'
@@ -69,10 +68,10 @@ onMounted(async () => {
     
     // Redirect after a short delay
     setTimeout(() => {
-      router.push('/')
+      router.push('/?login=true')
     }, 3000)
 
-  } catch (err) {
+  } catch (err: any) {
     console.error(err)
     error.value = err.message || 'An error occurred during verification.'
     loading.value = false

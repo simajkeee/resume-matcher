@@ -90,29 +90,19 @@ const loading = ref(false)
 const success = ref(false)
 const submittedEmail = ref('')
 
+import { emailSchema, passwordSchema, getPasswordCriteria } from '@/utils/validation'
+
 const resolver = zodResolver(
     z.object({
         name: z.string().min(3, "Name must be at least 3 characters"),
-        email: z.email("Please enter a valid email address"),
-        password: z.string()
-            .min(8, "Password must be at least 8 characters")
-            .regex(/[A-Z]/, "One uppercase letter required")
-            .regex(/[!@#$%^&*(),.?":{}|<>]/, "One symbol required"),
+        email: emailSchema,
+        password: passwordSchema,
         confirmPassword: z.string()
     }).refine((data) => data.password === data.confirmPassword, {
         message: "Passwords do not match",
         path: ["confirmPassword"],
     })
 );
-
-const getPasswordCriteria = (val: string | undefined) => {
-    const value = val || '';
-    return {
-        length: value.length >= 8,
-        upper: /[A-Z]/.test(value),
-        symbol: /[!@#$%^&*(),.?":{}|<>]/.test(value)
-    }
-}
 
 const onFormSubmit = async ({ valid, values }: any) => {
     if (valid) {
