@@ -30,18 +30,18 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	})
 
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{"message": "Logged out successfully"})
+	sendSuccessResponse(w, map[string]string{"message": "Logged out successfully"}, http.StatusOK)
 }
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request payload", http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
 	if err := models.Validate.Struct(req); err != nil {
-		http.Error(w, "Validation failed: "+err.Error(), http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Validation failed: "+err.Error())
 		return
 	}
 
@@ -57,9 +57,9 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	accessToken, refreshToken, err := h.authService.LoginWithRefresh(req.Email, req.Password, expiryDuration)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
-			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
+			sendErrorResponse(w, http.StatusUnauthorized, "Invalid credentials")
 		} else {
-			http.Error(w, "Internal server error", http.StatusInternalServerError)
+			sendErrorResponse(w, http.StatusInternalServerError, "Internal server error")
 		}
 		return
 	}
@@ -77,6 +77,5 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response := models.LoginResponse{
 		Token: accessToken,
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	sendSuccessResponse(w, response, http.StatusOK)
 }

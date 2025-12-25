@@ -11,28 +11,28 @@ import (
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req models.RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request payload", http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
 	if err := models.Validate.Struct(req); err != nil {
-		http.Error(w, "Validation failed: "+err.Error(), http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Validation failed: "+err.Error())
 		return
 	}
 
 	if req.Password != req.ConfirmPassword {
-		http.Error(w, "Passwords do not match", http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Passwords do not match")
 		return
 	}
 
 	user, err := h.authService.Register(req.Email, req.Username, req.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrEmailInUse) {
-			http.Error(w, "Email already in use", http.StatusConflict)
+			sendErrorResponse(w, http.StatusConflict, "Email already in use")
 			return
 		}
 
-		http.Error(w, "Error creating user", http.StatusInternalServerError)
+		sendErrorResponse(w, http.StatusInternalServerError, "Error creating user")
 		return
 	}
 
@@ -42,7 +42,5 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		Username: user.Username,
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(response)
+	sendSuccessResponse(w, response, http.StatusCreated)
 }

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors" // Added for fmt.Sprintf
 	"net/http"
 	"resume-matcher/internal/auth"
@@ -24,51 +23,41 @@ func NewAuthHandler(authService auth.Service) *AuthHandler {
 func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	if token == "" {
-		http.Error(w, "Missing verification token", http.StatusBadRequest)
+		sendErrorResponse(w, http.StatusBadRequest, "Missing verification token")
 		return
 	}
 
-	if err := h.authService.VerifyEmail(token); err != nil { // Changed h.service to h.authService
-		if errors.Is(err, auth.ErrInvalidToken) { // Used errors.Is for consistency
-			http.Error(w, "Invalid token", http.StatusBadRequest)
-		} else if errors.Is(err, auth.ErrExpiredToken) { // Used errors.Is for consistency
-			http.Error(w, "Token expired", http.StatusBadRequest)
+	if err := h.authService.VerifyEmail(token); err != nil {
+		if errors.Is(err, auth.ErrInvalidToken) {
+			sendErrorResponse(w, http.StatusBadRequest, "Invalid verification token")
+		} else if errors.Is(err, auth.ErrExpiredToken) {
+			sendErrorResponse(w, http.StatusBadRequest, "Verification token has expired")
 		} else {
-			http.Error(w, "Verification failed", http.StatusInternalServerError)
+			sendErrorResponse(w, http.StatusInternalServerError, "Email verification failed")
 		}
 		return
 	}
 
-	sendJSONResponse(w, map[string]string{"message": "Email verified successfully"}, http.StatusOK)
+	sendSuccessResponse(w, map[string]string{"message": "Email verified successfully"}, http.StatusOK)
 }
 
 func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("refresh_token")
 	if err != nil {
-		http.Error(w, "Refresh token required", http.StatusUnauthorized)
+		sendErrorResponse(w, http.StatusUnauthorized, "Refresh token required")
 		return
 	}
 
 	token, err := h.authService.RefreshAccessToken(cookie.Value)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidToken) || errors.Is(err, auth.ErrExpiredToken) {
-			http.Error(w, "Invalid or expired refresh token", http.StatusUnauthorized)
+			sendErrorResponse(w, http.StatusUnauthorized, "Invalid or expired refresh token")
 		} else {
-			http.Error(w, "Internal server error", http.StatusInternalServerError)
+			sendErrorResponse(w, http.StatusInternalServerError, "Internal server error")
 		}
 		return
 	}
 
 	response := models.RefreshResponse{Token: token}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
-}
-
-// sendJSONResponse is a helper function to send JSON responses
-func sendJSONResponse(w http.ResponseWriter, data interface{}, statusCode int) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-	if err := json.NewEncoder(w).Encode(data); err != nil {
-		http.Error(w, "Failed to encode response", http.StatusInternalServerError)
-	}
+	sendSuccessResponse(w, response, http.StatusOK)
 }
