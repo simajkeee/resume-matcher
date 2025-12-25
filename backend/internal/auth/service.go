@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"resume-matcher/internal/models"
+	"resume-matcher/internal/services/verification"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -25,23 +26,26 @@ type Service interface {
 	RevokeRefreshToken(tokenString string) error
 	ValidateToken(tokenString string) (jwt.MapClaims, error)
 	GetUserByEmailAndProvider(email, provider string) (*models.User, error)
+	VerifyEmail(token string) error
 }
 
 // AuthService provides authentication functionality
 type AuthService struct {
-	userRepo         models.UserRepository
-	refreshTokenRepo models.RefreshTokenRepository
-	jwtSecret        []byte
-	accessTokenTTL   time.Duration
+	userRepo            models.UserRepository
+	refreshTokenRepo    models.RefreshTokenRepository
+	verificationService verification.Service
+	jwtSecret           []byte
+	accessTokenTTL      time.Duration
 }
 
 // NewAuthService creates a new authentication service
-func NewAuthService(userRepo models.UserRepository, refreshTokenRepo models.RefreshTokenRepository, jwtSecret string, accessTokenTTL time.Duration) Service {
+func NewAuthService(userRepo models.UserRepository, refreshTokenRepo models.RefreshTokenRepository, verificationService verification.Service, jwtSecret string, accessTokenTTL time.Duration) Service {
 	return &AuthService{
-		userRepo:         userRepo,
-		refreshTokenRepo: refreshTokenRepo,
-		jwtSecret:        []byte(jwtSecret),
-		accessTokenTTL:   accessTokenTTL,
+		userRepo:            userRepo,
+		refreshTokenRepo:    refreshTokenRepo,
+		verificationService: verificationService,
+		jwtSecret:           []byte(jwtSecret),
+		accessTokenTTL:      accessTokenTTL,
 	}
 }
 
@@ -66,6 +70,12 @@ func (s *AuthService) Register(email, username, password string) (*models.User, 
 	if err != nil {
 		return nil, err
 	}
+
+	// Initiate verification
+	if err := s.verificationService.InitiateVerification(user.ID, user.Email); err != nil {
+		return nil, err
+	}
+
 	return user, nil
 }
 
@@ -118,13 +128,11 @@ func (s *AuthService) LoginWithRefresh(email, password string, refreshTokenTTL t
 
 // RefreshAccessToken creates a new access token using a refresh token
 func (s *AuthService) RefreshAccessToken(refreshTokenString string) (string, error) {
-	// Retrieve the refresh token
 	token, err := s.refreshTokenRepo.GetRefreshToken(refreshTokenString)
 	if err != nil {
 		return "", ErrInvalidToken
 	}
 
-	// Check if the token is valid
 	if token.Revoked {
 		return "", ErrInvalidToken
 	}
@@ -202,4 +210,9 @@ func (s *AuthService) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 // GetUserByEmailAndProvider retrieves a user by email and provider
 func (s *AuthService) GetUserByEmailAndProvider(email, provider string) (*models.User, error) {
 	return s.userRepo.GetUserByEmailAndProvider(email, provider)
+}
+
+// VerifyEmail verifies a user email using the token
+func (s *AuthService) VerifyEmail(tokenString string) error {
+	return s.verificationService.VerifyEmail(tokenString)
 }

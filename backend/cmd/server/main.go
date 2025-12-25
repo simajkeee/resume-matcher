@@ -11,6 +11,8 @@ import (
 	"resume-matcher/internal/handlers"
 	"resume-matcher/internal/middleware"
 	"resume-matcher/internal/models"
+	"resume-matcher/internal/services/mail"
+	"resume-matcher/internal/services/verification"
 
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
@@ -26,7 +28,7 @@ func main() {
 	database.ConnectDB()
 
 	// Auto Migrate
-	err = database.DB.AutoMigrate(&models.User{}, &models.RefreshToken{})
+	err = database.DB.AutoMigrate(&models.User{}, &models.RefreshToken{}, &models.VerificationToken{})
 	if err != nil {
 		log.Fatalf("Failed to auto migrate: %v", err)
 	}
@@ -34,6 +36,7 @@ func main() {
 	// Create repositories
 	userRepo := models.NewUserRepository()
 	refreshTokenRepo := models.NewRefreshTokenRepository()
+	verificationTokenRepo := models.NewVerificationTokenRepository()
 	// Create services
 	accessTokenExpiryStr := os.Getenv("ACCESS_TOKEN_EXPIRY")
 	accessTokenExpiry := 15 * time.Minute
@@ -44,7 +47,18 @@ func main() {
 			log.Printf("Invalid ACCESS_TOKEN_EXPIRY format: %v, defaulting to 15m", err)
 		}
 	}
-	authService := auth.NewAuthService(userRepo, refreshTokenRepo, os.Getenv("JWT_SECRET"), accessTokenExpiry)
+
+	mailFrom := os.Getenv("MAIL_FROM")
+	var mailService mail.Service
+	if os.Getenv("APP_ENV") == "production" {
+		mailService = mail.NewResendService(os.Getenv("RESEND_API_KEY"), mailFrom)
+	} else {
+		mailService = mail.NewMailtrapService(os.Getenv("MAILTRAP_API_KEY"), mailFrom)
+	}
+
+	verificationService := verification.NewVerificationService(verificationTokenRepo, userRepo, mailService)
+
+	authService := auth.NewAuthService(userRepo, refreshTokenRepo, verificationService, os.Getenv("JWT_SECRET"), accessTokenExpiry)
 	googleAuthService := auth.NewGoogleAuthService()
 	googleAuthService.NewAuth()
 	// Create handlers
@@ -61,7 +75,10 @@ func main() {
 	// Public routes
 	r.HandleFunc("/api/auth/login", authHandler.Login).Methods("POST")
 	r.HandleFunc("/api/auth/logout", authHandler.Logout).Methods("POST")
+	// add rate limiting 5 signups per hour.
+	// if email is already registered, send a message to the user that they need to verify their email
 	r.HandleFunc("/api/auth/register", authHandler.Register).Methods("POST")
+	r.HandleFunc("/api/auth/verify", authHandler.VerifyEmail).Methods("GET") // Verify via GET link
 	r.HandleFunc("/api/auth/refresh", authHandler.RefreshToken).Methods("POST")
 	r.HandleFunc("/api/auth/google", googleAuthHandler.GoogleAuthHandler)
 	r.HandleFunc("/api/auth/google/callback", googleAuthHandler.GoogleAuthCallbackHandler)

@@ -14,7 +14,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M # Frontend is light
+          memory: 1G # Frontend is light, but build needs more
 
   resume-matcher-app:
     build:
@@ -36,6 +36,9 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       - ACCESS_TOKEN_EXPIRY=${ACCESS_TOKEN_EXPIRY:-15m}
       - REFRESH_TOKEN_EXPIRY=${REFRESH_TOKEN_EXPIRY:-24h}
+      - MAIL_FROM=${MAIL_FROM}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - MAILTRAP_API_KEY=${MAILTRAP_API_KEY}
     networks:
       - resume-net
     develop:

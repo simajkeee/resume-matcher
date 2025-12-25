@@ -1,6 +1,15 @@
+import Aura from '@primevue/themes/aura';
+
 export default defineNuxtConfig({
     devtools: { enabled: true },
-    modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt'],
+    modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt', '@primevue/nuxt-module'],
+    primevue: {
+        options: {
+            theme: {
+                preset: Aura
+            }
+        }
+    },
     css: ['~/assets/css/main.css'],
     app: {
         head: {

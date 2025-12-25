@@ -16,6 +16,7 @@ type User struct {
 	AvatarURL    string    `gorm:"default:null"`
 	Username     string    `gorm:"default:null"`
 	PasswordHash string    `gorm:"default:null"`
+	IsVerified   bool      `gorm:"default:false"`
 	CreatedAt    time.Time
 	LastLogin    *time.Time
 }
@@ -27,6 +28,7 @@ type UserRepository interface {
 	GetUserByEmailNoProvider(email string) (*User, error)
 	GetUserByEmailAndProvider(email, provider string) (*User, error)
 	GetUserByID(id uuid.UUID) (*User, error)
+	UpdateUserVerified(id uuid.UUID, verified bool) error
 }
 
 // DBUserRepository handles database operations for users
@@ -68,13 +70,14 @@ func (r *DBUserRepository) GetUserByEmail(email string) (*User, error) {
 // GetUserByEmailNoProvider retrieves a user by their email address no provider is set
 func (r *DBUserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
 	var user User
-	if err := database.DB.First(&user, "email = ? AND provider is null", email).Error; err != nil {
+	if err := database.DB.First(&user, "email = ? AND is_verified = true AND provider is null", email).Error; err != nil {
 		return nil, err
 	}
 
 	return &user, nil
 }
 
+// TODO how is google flow working? should is_verified field be checked?
 func (r *DBUserRepository) GetUserByEmailAndProvider(email, provider string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND provider = ?", email, provider).Error; err != nil {
@@ -92,4 +95,9 @@ func (r *DBUserRepository) GetUserByID(id uuid.UUID) (*User, error) {
 	}
 
 	return &user, nil
+}
+
+// UpdateUserVerified updates the verification status of a user
+func (r *DBUserRepository) UpdateUserVerified(id uuid.UUID, verified bool) error {
+	return database.DB.Model(&User{}).Where("id = ?", id).Update("is_verified", verified).Error
 }

@@ -1,15 +1,19 @@
 <template>
-  <form @submit.prevent="handleSubmit" class="space-y-4">
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-      <input type="email" v-model="email" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all" placeholder="you@example.com" required />
+  <Form v-slot="$form" :resolver="resolver" @submit="onFormSubmit" class="flex flex-col gap-4">
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium text-gray-700">Email</label>
+      <InputText name="email" type="text" placeholder="you@example.com" class="w-full" />
+      <Message v-if="$form.email?.invalid" severity="error" size="small" variant="simple">{{ $form.email.error.message }}</Message>
     </div>
-    <div>
-      <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
-      <input type="password" v-model="password" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all" placeholder="••••••••" required />
+    <div class="flex flex-col gap-1">
+      <label class="text-sm font-medium text-gray-700">Password</label>
+      <Password name="password" :feedback="false" toggleMask class="w-full" :inputClass="'w-full'" placeholder="••••••••" />
+      <Message v-if="$form.password?.invalid" severity="error" size="small" variant="simple">{{ $form.password.error.message }}</Message>
     </div>
     
-    <div class="relative my-4">
+    <Message v-if="globalError" severity="error" size="small" variant="simple">{{ globalError }}</Message>
+
+    <div class="relative my-2">
         <div class="absolute inset-0 flex items-center">
             <div class="w-full border-t border-gray-200"></div>
         </div>
@@ -28,15 +32,16 @@
         Google
     </a>
     
-    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200">
-      Sign In
-    </button>
-  </form>
+    <Button type="submit" label="Sign In" :loading="loading" class="w-full" />
+  </Form>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRuntimeConfig } from '#imports'
+import { Form } from '@primevue/forms';
+import { zodResolver } from '@primevue/forms/resolvers/zod';
+import { z } from 'zod';
+import { useRuntimeConfig, useUserStore } from '#imports'
 
 const config = useRuntimeConfig()
 const { login } = useUserStore()
@@ -45,24 +50,28 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-const email = ref('')
-const password = ref('')
+const globalError = ref('')
+const loading = ref(false)
 
-const handleSubmit = async () => {
-    // Basic login without detailed validation shown in UI for now
-    // In a real app we'd validate here too
-    
-    // There is no backend endpoint for email/pass login yet implemented in handlers!
-    // But per task instructions we are separating logic. 
-    // Wait, the user didn't ask for email/pass LOGIN backend implementation, just separating the form.
-    // The current LoginModal emitted 'login' event with email/password.
-    // I should check what the parent did with that event.
-    
-    // Parent (AppHeader) didn't listen to 'login' event... 
-    // And useUser has a dummy `login` function that just sets state.
-    // So for now, I will just call that dummy login function locally and emit success.
-    
-    login({ email: email.value, password: password.value })
-    emit('success')
+const resolver = zodResolver(
+    z.object({
+        email: z.email("Invalid email address"),
+        password: z.string().min(1, "Password is required")
+    })
+);
+
+const onFormSubmit = async ({ valid, values }: any) => {
+    if (valid) {
+        loading.value = true
+        globalError.value = ''
+        const result = await login({ email: values.email, password: values.password });
+        loading.value = false
+        
+        if (result && result.success) {
+             emit('success')
+        } else {
+             globalError.value = result?.error || 'Login failed'
+        }
+    }
 }
 </script>

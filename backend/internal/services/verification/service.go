@@ -1,0 +1,95 @@
+package verification
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"resume-matcher/internal/models"
+	"resume-matcher/internal/services/mail"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+var (
+	ErrInvalidToken = errors.New("invalid token")
+	ErrExpiredToken = errors.New("token has expired")
+)
+
+type Service interface {
+	InitiateVerification(userID uuid.UUID, email string) error
+	VerifyEmail(token string) error
+}
+
+type VerificationService struct {
+	verificationTokenRepo models.VerificationTokenRepository
+	userRepo              models.UserRepository
+	mailService           mail.Service
+}
+
+func NewVerificationService(verificationTokenRepo models.VerificationTokenRepository, userRepo models.UserRepository, mailService mail.Service) Service {
+	return &VerificationService{
+		verificationTokenRepo: verificationTokenRepo,
+		userRepo:              userRepo,
+		mailService:           mailService,
+	}
+}
+
+func (s *VerificationService) InitiateVerification(userID uuid.UUID, email string) error {
+	// Generate verification token
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(tokenBytes)
+
+	// Save verification token (24 hours expiry)
+	_, err := s.verificationTokenRepo.CreateToken(userID, token, 24*time.Hour)
+	if err != nil {
+		return err
+	}
+
+	// Send verification email
+	if err := s.mailService.SendVerificationEmail(email, token); err != nil {
+		// Log error but don't fail registration? Ideally we should probably rollback or retry.
+		// For now returning error is safer so user knows something went wrong.
+		// Since this is now a separate service call, the caller (AuthService) decides how to handle failure.
+		// But in InitiateVerification, we just return the error.
+		return fmt.Errorf("failed to send verification email: %w", err)
+	}
+
+	return nil
+}
+
+func (s *VerificationService) VerifyEmail(tokenString string) error {
+	// Get token
+	token, err := s.verificationTokenRepo.GetToken(tokenString)
+	if err != nil {
+		return ErrInvalidToken
+	}
+
+	// Check expiration
+	if time.Now().After(token.ExpiresAt) {
+		return ErrExpiredToken
+	}
+
+	// Get user
+	user, err := s.userRepo.GetUserByID(token.UserID)
+	if err != nil {
+		return err
+	}
+
+	// Update user verification status
+	if err := s.userRepo.UpdateUserVerified(user.ID, true); err != nil {
+		return err
+	}
+
+	// Delete used token
+	if err := s.verificationTokenRepo.DeleteToken(tokenString); err != nil {
+		// Log error
+		fmt.Printf("failed to delete token %s: %v\n", tokenString, err)
+	}
+
+	return nil
+}

@@ -9,6 +9,7 @@ require (
 	github.com/gorilla/mux v1.8.1
 	github.com/joho/godotenv v1.5.1
 	github.com/markbates/goth v1.82.0
+	github.com/resend/resend-go/v2 v2.28.0
 	github.com/stretchr/testify v1.9.0
 	golang.org/x/crypto v0.46.0
 	google.golang.org/genai v1.40.0

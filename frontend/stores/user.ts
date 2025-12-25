@@ -5,14 +5,20 @@ export const useUserStore = defineStore('user', () => {
     const config = useRuntimeConfig()
 
     const login = async (loginData: any) => {
-        const { token: access_token } = await $fetch(`${config.public.apiBase}/auth/login`, {
-            method: 'POST',
-            body: loginData,
-            credentials: 'include'
-        })
+        try {
+            const data: any = await $fetch(`${config.public.apiBase}/auth/login`, {
+                method: 'POST',
+                body: loginData,
+                credentials: 'include'
+            })
 
-        isLoggedIn.value = false
-        localStorage.setItem('access_token', access_token)
+            isLoggedIn.value = true
+            localStorage.setItem('access_token', data.token)
+            return { success: true }
+        } catch (e: any) {
+            console.error("Login failed", e)
+            return { success: false, error: e.data?.error || e.message }
+        }
     }
 
     const fetchAccessToken = async () => {
