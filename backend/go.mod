@@ -12,6 +12,7 @@ require (
 	github.com/resend/resend-go/v2 v2.28.0
 	github.com/stretchr/testify v1.9.0
 	golang.org/x/crypto v0.46.0
+	golang.org/x/time v0.14.0
 	google.golang.org/genai v1.40.0
 	gorm.io/driver/postgres v1.6.0
 	gorm.io/gorm v1.31.1

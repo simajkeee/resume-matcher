@@ -14,6 +14,8 @@ import (
 	"resume-matcher/internal/services/mail"
 	"resume-matcher/internal/services/verification"
 
+	"golang.org/x/time/rate"
+
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
 )
@@ -72,18 +74,38 @@ func main() {
 	// Middleware
 	r.Use(middleware.LoggingMiddleware)
 
+	// Rate Limiter
+	// General: 5 req/s, burst 10
+	generalLimiter := middleware.NewIPRateLimiter(rate.Limit(5), 10)
+	// Strict (Email triggers): 1 req/30s, burst 3
+	strictLimiter := middleware.NewIPRateLimiter(rate.Every(30*time.Second), 3)
+	// Login: 5 reqs / 10 mins (1 req every 2 mins, burst 5)
+	loginLimiter := middleware.NewIPRateLimiter(rate.Every(2*time.Minute), 5)
+
+	generalRateLimit := middleware.RateLimitMiddleware(generalLimiter)
+	strictRateLimit := middleware.RateLimitMiddleware(strictLimiter)
+	loginRateLimit := middleware.RateLimitMiddleware(loginLimiter)
+
 	// Public routes
 	authRouter := r.PathPrefix("/api/auth").Subrouter()
-	authRouter.HandleFunc("/login", authHandler.Login).Methods("POST")
-	authRouter.HandleFunc("/logout", authHandler.Logout).Methods("POST")
-	// add rate limiting 5 signups per hour.
-	// if email is already registered, send a message to the user that they need to verify their email
-	authRouter.HandleFunc("/register", authHandler.Register).Methods("POST")
-	authRouter.HandleFunc("/verify", authHandler.VerifyEmail).Methods("GET")
-	authRouter.HandleFunc("/refresh", authHandler.RefreshToken).Methods("POST")
-	authRouter.HandleFunc("/resend-verification", authHandler.ResendVerification).Methods("POST")
-	authRouter.HandleFunc("/google", googleAuthHandler.GoogleAuthHandler)
-	authRouter.HandleFunc("/google/callback", googleAuthHandler.GoogleAuthCallbackHandler)
+
+	// Apply General Rate Limit by default or selectively?
+	// Mux middleware applies to all routes on the router.
+	// We can't mix easily on the same router if we use .Use().
+	// So we will wrap handlers individually or group them.
+
+	// Login -> Login Specific Limit
+	authRouter.Handle("/login", loginRateLimit(http.HandlerFunc(authHandler.Login))).Methods("POST")
+	authRouter.Handle("/refresh", generalRateLimit(http.HandlerFunc(authHandler.RefreshToken))).Methods("POST")
+	authRouter.Handle("/verify", generalRateLimit(http.HandlerFunc(authHandler.VerifyEmail))).Methods("GET")
+
+	// Register, Resend -> Strict
+	authRouter.Handle("/register", strictRateLimit(http.HandlerFunc(authHandler.Register))).Methods("POST")
+	authRouter.Handle("/resend-verification", strictRateLimit(http.HandlerFunc(authHandler.ResendVerification))).Methods("POST")
+
+	// Google Auth -> General
+	authRouter.Handle("/google", generalRateLimit(http.HandlerFunc(googleAuthHandler.GoogleAuthHandler)))
+	authRouter.Handle("/google/callback", generalRateLimit(http.HandlerFunc(googleAuthHandler.GoogleAuthCallbackHandler)))
 
 	// Protected routes
 	protected := r.PathPrefix("/api").Subrouter()
