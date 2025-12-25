@@ -27,6 +27,7 @@ type UserRepository interface {
 	GetUserByEmail(email string) (*User, error)
 	GetUserByEmailNoProvider(email string) (*User, error)
 	GetUserByEmailAndProvider(email, provider string) (*User, error)
+	GetUnverifiedUserByEmailNoProvider(email string) (*User, error)
 	GetUserByID(id uuid.UUID) (*User, error)
 	UpdateUserVerified(id uuid.UUID, verified bool) error
 }
@@ -71,6 +72,15 @@ func (r *DBUserRepository) GetUserByEmail(email string) (*User, error) {
 func (r *DBUserRepository) GetUserByEmailNoProvider(email string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND is_verified = true AND provider is null", email).Error; err != nil {
+		return nil, err
+	}
+
+	return &user, nil
+}
+
+func (r *DBUserRepository) GetUnverifiedUserByEmailNoProvider(email string) (*User, error) {
+	var user User
+	if err := database.DB.First(&user, "email = ? AND is_verified = false AND provider is null", email).Error; err != nil {
 		return nil, err
 	}
 

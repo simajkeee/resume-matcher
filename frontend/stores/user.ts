@@ -72,12 +72,26 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
+    const resendVerification = async (email: string) => {
+        try {
+            await $fetch(`${config.public.apiBase}/auth/resend-verification`, {
+                method: 'POST',
+                body: { email },
+            })
+            return { success: true }
+        } catch (e: any) {
+            console.error("Failed to resend verification", e)
+            return { success: false, error: e.data?.message || e.message }
+        }
+    }
+
     return {
         isLoggedIn,
         login,
         logout,
         fetchAccessToken,
         initAuth,
-        signup
+        signup,
+        resendVerification
     }
 })

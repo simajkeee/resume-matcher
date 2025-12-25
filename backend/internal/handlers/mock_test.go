@@ -56,3 +56,13 @@ func (m *MockAuthService) GetUserByEmailAndProvider(email, provider string) (*in
 	}
 	return args.Get(0).(*internalModels.User), args.Error(1)
 }
+
+func (m *MockAuthService) VerifyEmail(token string) error {
+	args := m.Called(token)
+	return args.Error(0)
+}
+
+func (m *MockAuthService) ResendVerification(email string) error {
+	args := m.Called(email)
+	return args.Error(0)
+}

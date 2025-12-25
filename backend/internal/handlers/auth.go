@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors" // Added for fmt.Sprintf
 	"net/http"
 	"resume-matcher/internal/auth"
@@ -60,4 +61,37 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	response := models.RefreshResponse{Token: token}
 	sendSuccessResponse(w, response, http.StatusOK)
+}
+
+func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	if req.Email == "" {
+		sendErrorResponse(w, http.StatusBadRequest, "Email is required")
+		return
+	}
+
+	if err := h.authService.ResendVerification(req.Email); err != nil {
+		// For security, don't reveal if user exists or not, generally.
+		// But if it's "email already verified", maybe we should say?
+		// For now, let's just log it and say success to prevent enumeration,
+		// OR say "If account exists, email sent".
+		// But to match typical user friendly flows:
+		if err.Error() == "email already verified" {
+			sendErrorResponse(w, http.StatusConflict, "Email already verified")
+			return
+		}
+		// Otherwise, assume success for security or return generic error
+		// Let's return success for now to avoid enumeration unless critical
+		// or if we want to be friendly for this project:
+		// Send success even if user not found (standard security practice)
+	}
+
+	sendSuccessResponse(w, map[string]string{"message": "Verification email sent if account exists"}, http.StatusOK)
 }

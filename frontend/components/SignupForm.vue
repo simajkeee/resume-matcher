@@ -11,7 +11,7 @@
             Please check your inbox and click the link to activate your account.
         </p>
         <p class="text-sm text-gray-500 mt-4">
-            Did not receive the email? <a href="#" class="text-primary-600 hover:underline">Resend</a>
+            Did not receive the email? <a href="#" @click.prevent="resendEmail" class="text-primary-600 hover:underline">Resend</a>
         </p>
     </div>
 
@@ -79,7 +79,7 @@ import { z } from 'zod';
 import { useRuntimeConfig, useUserStore } from '#imports'
 
 const config = useRuntimeConfig()
-const { signup } = useUserStore()
+const { signup, resendVerification } = useUserStore()
 
 const emit = defineEmits<{
   (e: 'success'): void
@@ -129,10 +129,21 @@ const onFormSubmit = async ({ valid, values }: any) => {
         if (result && result.success) {
             submittedEmail.value = values.email
             success.value = true
-             // emit('success') - Removed to handle success state internally
         } else {
              globalError.value = result?.error || 'Signup failed'
         }
+    }
+}
+
+const resendEmail = async () => {
+    if (!submittedEmail.value) return;
+    
+    // Optimistic UI or loading state could be added here
+    const result = await resendVerification(submittedEmail.value);
+    if (result.success) {
+        alert("Verification email resent!"); // Using alert for simplicity, could be a toast
+    } else {
+        alert(result.error || "Failed to resend email");
     }
 }
 </script>

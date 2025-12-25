@@ -20,6 +20,7 @@ var (
 type Service interface {
 	InitiateVerification(userID uuid.UUID, email string) error
 	VerifyEmail(token string) error
+	ResendVerification(email string) error
 }
 
 type VerificationService struct {
@@ -92,4 +93,17 @@ func (s *VerificationService) VerifyEmail(tokenString string) error {
 	}
 
 	return nil
+}
+
+func (s *VerificationService) ResendVerification(email string) error {
+	user, err := s.userRepo.GetUnverifiedUserByEmailNoProvider(email)
+	if err != nil {
+		return err
+	}
+
+	if user.IsVerified {
+		return errors.New("email already verified")
+	}
+
+	return s.InitiateVerification(user.ID, user.Email)
 }

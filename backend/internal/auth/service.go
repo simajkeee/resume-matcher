@@ -27,6 +27,7 @@ type Service interface {
 	ValidateToken(tokenString string) (jwt.MapClaims, error)
 	GetUserByEmailAndProvider(email, provider string) (*models.User, error)
 	VerifyEmail(token string) error
+	ResendVerification(email string) error
 }
 
 // AuthService provides authentication functionality
@@ -212,7 +213,11 @@ func (s *AuthService) GetUserByEmailAndProvider(email, provider string) (*models
 	return s.userRepo.GetUserByEmailAndProvider(email, provider)
 }
 
-// VerifyEmail verifies a user email using the token
 func (s *AuthService) VerifyEmail(tokenString string) error {
 	return s.verificationService.VerifyEmail(tokenString)
+}
+
+// ResendVerification re-sends user email using the verification service
+func (s *AuthService) ResendVerification(email string) error {
+	return s.verificationService.ResendVerification(email)
 }

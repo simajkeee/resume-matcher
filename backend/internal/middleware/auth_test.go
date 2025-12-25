@@ -64,6 +64,16 @@ func (m *MockAuthService) GetUserByEmailAndProvider(email, provider string) (*mo
 	return args.Get(0).(*models.User), args.Error(1)
 }
 
+func (m *MockAuthService) VerifyEmail(token string) error {
+	args := m.Called(token)
+	return args.Error(0)
+}
+
+func (m *MockAuthService) ResendVerification(email string) error {
+	args := m.Called(email)
+	return args.Error(0)
+}
+
 func TestAuthMiddleware(t *testing.T) {
 	tests := []struct {
 		name           string

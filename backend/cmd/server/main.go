@@ -73,15 +73,17 @@ func main() {
 	r.Use(middleware.LoggingMiddleware)
 
 	// Public routes
-	r.HandleFunc("/api/auth/login", authHandler.Login).Methods("POST")
-	r.HandleFunc("/api/auth/logout", authHandler.Logout).Methods("POST")
+	authRouter := r.PathPrefix("/api/auth").Subrouter()
+	authRouter.HandleFunc("/login", authHandler.Login).Methods("POST")
+	authRouter.HandleFunc("/logout", authHandler.Logout).Methods("POST")
 	// add rate limiting 5 signups per hour.
 	// if email is already registered, send a message to the user that they need to verify their email
-	r.HandleFunc("/api/auth/register", authHandler.Register).Methods("POST")
-	r.HandleFunc("/api/auth/verify", authHandler.VerifyEmail).Methods("GET") // Verify via GET link
-	r.HandleFunc("/api/auth/refresh", authHandler.RefreshToken).Methods("POST")
-	r.HandleFunc("/api/auth/google", googleAuthHandler.GoogleAuthHandler)
-	r.HandleFunc("/api/auth/google/callback", googleAuthHandler.GoogleAuthCallbackHandler)
+	authRouter.HandleFunc("/register", authHandler.Register).Methods("POST")
+	authRouter.HandleFunc("/verify", authHandler.VerifyEmail).Methods("GET")
+	authRouter.HandleFunc("/refresh", authHandler.RefreshToken).Methods("POST")
+	authRouter.HandleFunc("/resend-verification", authHandler.ResendVerification).Methods("POST")
+	authRouter.HandleFunc("/google", googleAuthHandler.GoogleAuthHandler)
+	authRouter.HandleFunc("/google/callback", googleAuthHandler.GoogleAuthCallbackHandler)
 
 	// Protected routes
 	protected := r.PathPrefix("/api").Subrouter()
