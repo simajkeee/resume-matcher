@@ -1,5 +1,21 @@
 <template>
-  <Form v-slot="$form" :resolver="resolver" @submit="onFormSubmit" class="flex flex-col gap-4">
+    <div v-if="success" class="flex flex-col items-center gap-4 py-8 text-center">
+        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-2">
+            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+            </svg>
+        </div>
+        <h3 class="text-xl font-semibold text-gray-900">Verification Link Sent</h3>
+        <p class="text-gray-600">
+            We've sent a verification link to <span class="font-medium text-gray-900">{{ submittedEmail }}</span>. 
+            Please check your inbox and click the link to activate your account.
+        </p>
+        <p class="text-sm text-gray-500 mt-4">
+            Did not receive the email? <a href="#" class="text-primary-600 hover:underline">Resend</a>
+        </p>
+    </div>
+
+    <Form v-else v-slot="$form" :resolver="resolver" @submit="onFormSubmit" class="flex flex-col gap-4">
     <div class="flex flex-col gap-1">
       <label class="text-sm font-medium text-gray-700">Full Name</label>
       <InputText name="name" type="text" placeholder="John Doe" class="w-full" />
@@ -71,6 +87,8 @@ const emit = defineEmits<{
 
 const globalError = ref('')
 const loading = ref(false)
+const success = ref(false)
+const submittedEmail = ref('')
 
 const resolver = zodResolver(
     z.object({
@@ -109,7 +127,9 @@ const onFormSubmit = async ({ valid, values }: any) => {
         loading.value = false
         
         if (result && result.success) {
-             emit('success')
+            submittedEmail.value = values.email
+            success.value = true
+             // emit('success') - Removed to handle success state internally
         } else {
              globalError.value = result?.error || 'Signup failed'
         }

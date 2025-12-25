@@ -17,7 +17,7 @@ export const useUserStore = defineStore('user', () => {
             return { success: true }
         } catch (e: any) {
             console.error("Login failed", e)
-            return { success: false, error: e.data?.error || e.message }
+            return { success: false, error: e.data?.message || e.message }
         }
     }
 
@@ -68,7 +68,7 @@ export const useUserStore = defineStore('user', () => {
             return { success: true }
         } catch (e: any) {
             console.error("Failed to signup", e)
-            return { success: false, error: e.data || e.message }
+            return { success: false, error: e.data?.message || e.message }
         }
     }
 
