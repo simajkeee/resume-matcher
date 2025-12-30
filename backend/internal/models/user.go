@@ -88,7 +88,6 @@ func (r *DBUserRepository) GetUnverifiedUserByEmailNoProvider(email string) (*Us
 	return &user, nil
 }
 
-// TODO how is google flow working? should is_verified field be checked?
 func (r *DBUserRepository) GetUserByEmailAndProvider(email, provider string) (*User, error) {
 	var user User
 	if err := database.DB.First(&user, "email = ? AND provider = ?", email, provider).Error; err != nil {

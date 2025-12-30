@@ -7,9 +7,11 @@ import (
 	"github.com/markbates/goth/providers/google"
 )
 
+var googleAuthInstance *GoogleAuthService
+
 type GoogleAuthService struct{}
 
-func (s *GoogleAuthService) NewAuth() {
+func (s *GoogleAuthService) newAuth() {
 	// For local development, assume port 8080 for callback.
 	// In production, this should be configurable via env var.
 	callbackURL := "http://localhost:8080/api/auth/google/callback"
@@ -23,5 +25,10 @@ func (s *GoogleAuthService) NewAuth() {
 }
 
 func NewGoogleAuthService() *GoogleAuthService {
-	return &GoogleAuthService{}
+	if googleAuthInstance == nil {
+		googleAuthInstance = &GoogleAuthService{}
+		googleAuthInstance.newAuth()
+	}
+
+	return googleAuthInstance
 }

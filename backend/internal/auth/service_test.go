@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -17,10 +18,13 @@ func TestAuthService_ValidateToken(t *testing.T) {
 	wrongSecret := "wrong-secret"
 	ttl := time.Minute * 15
 
+	os.Setenv("JWT_SECRET", secret)
+	defer os.Unsetenv("JWT_SECRET")
+
 	// We don't need real repos for ValidateToken, so passing nil is fine if we construct it carefully
 	// or we can use mocks if strictly needed, but ValidateToken only uses jwtSecret.
 	// Let's rely on NewAuthService but pass nil for repos.
-	service := NewAuthService(nil, nil, nil, nil, nil, secret, ttl)
+	service := NewAuthService(nil, nil, nil, nil, nil)
 
 	t.Run("Valid Token", func(t *testing.T) {
 		userID := uuid.New()

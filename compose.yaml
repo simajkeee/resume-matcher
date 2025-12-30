@@ -1,21 +1,4 @@
 services:
-  frontend:
-    image: node:22-alpine
-    working_dir: /app
-    volumes:
-      - ./frontend:/app
-    ports:
-      - "3000:3000"
-    environment:
-      - HOST=0.0.0.0
-    networks:
-      - resume-net
-    command: sh -c "npm install && npm run dev"
-    deploy:
-      resources:
-        limits:
-          memory: 1G # Frontend is light, but build needs more
-
   resume-matcher-app:
     build:
       context: ./backend
@@ -34,8 +17,8 @@ services:
       - GOOGLE_CALLBACK_URL=${GOOGLE_CALLBACK_URL}
       - SESSION_SECRET=${SESSION_SECRET:-random_secret_string_for_testing}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
-      - ACCESS_TOKEN_EXPIRY=${ACCESS_TOKEN_EXPIRY:-15m}
-      - REFRESH_TOKEN_EXPIRY=${REFRESH_TOKEN_EXPIRY:-24h}
+      - AUTH_ACCESS_TOKEN_EXPIRY=${AUTH_ACCESS_TOKEN_EXPIRY:-15m}
+      - AUTH_REFRESH_TOKEN_EXPIRY=${AUTH_REFRESH_TOKEN_EXPIRY:-24h}
       - MAIL_FROM=${MAIL_FROM}
       - RESEND_API_KEY=${RESEND_API_KEY}
       - MAILTRAP_API_KEY=${MAILTRAP_API_KEY}

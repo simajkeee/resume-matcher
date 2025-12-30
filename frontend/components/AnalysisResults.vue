@@ -72,14 +72,26 @@ const props = defineProps<{
 const emit = defineEmits(['optimize'])
 
 const scoreColorBorder = computed(() => {
-    if (props.score >= 80) return 'border-green-500'
-    if (props.score >= 50) return 'border-yellow-500'
+    if (props.score >= 80) {
+        return 'border-green-500'
+    }
+
+    if (props.score >= 50) {
+        return 'border-yellow-500'
+    }
+
     return 'border-red-500'
 })
 
 const scoreColorText = computed(() => {
-    if (props.score >= 80) return 'text-green-600'
-    if (props.score >= 50) return 'text-yellow-600'
-    return 'text-red-600'
+    if (props.score >= 80) {
+        return 'border-green-600'
+    }
+
+    if (props.score >= 50) {
+        return 'border-yellow-600'
+    }
+
+    return 'border-red-600'
 })
 </script>

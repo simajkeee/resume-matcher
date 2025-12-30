@@ -32,7 +32,7 @@ func validatePasswordComplexity(fl validator.FieldLevel) bool {
 
 type LoginRequest struct {
 	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=8,password_complexity"`
+	Password string `json:"password" validate:"required"`
 }
 
 type RegisterRequest struct {

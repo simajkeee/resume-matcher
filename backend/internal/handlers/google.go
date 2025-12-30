@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/database"
-	apiModels "resume-matcher/internal/handlers/models"
 	"resume-matcher/internal/models"
+	"time"
 
 	"github.com/markbates/goth/gothic"
 )
+
+var provider string = "google"
 
 type GoogleAuthHandler struct {
 	authService auth.Service
@@ -45,32 +48,32 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		return
 	}
 
-	// Upsert User
-	var dbUser models.User
-	result := database.DB.Where("email = ?", user.Email).First(&dbUser)
+	// create a user with email gogojojo1736@gmail.com with simple signup
+	// try to login with google email and check if it's failed
 
-	// Check if user exists
-	_, err = h.authService.GetUserByEmailAndProvider(user.Email, "google")
+	// Upsert User
+	dbUser, err := h.authService.GetUserByEmailAndProvider(user.Email, provider)
 	username := user.Name
 	if username == "" {
 		username = user.Email
 	}
-	if result.Error != nil {
+	if err != nil {
 		passwordHash, err := auth.HashPassword("")
 		if err != nil {
 			http.Error(w, "Failed to hash password", http.StatusInternalServerError)
 			return
 		}
 		// Create new user
-		dbUser = models.User{
+		dbUser = &models.User{
 			Username:     username,
 			Email:        user.Email,
 			Provider:     user.Provider,
 			ProviderID:   user.UserID,
 			AvatarURL:    user.AvatarURL,
 			PasswordHash: passwordHash,
+			IsVerified:   true,
 		}
-		if err := database.DB.Create(&dbUser).Error; err != nil {
+		if err := database.DB.Create(dbUser).Error; err != nil {
 			http.Error(w, "Failed to create user", http.StatusInternalServerError)
 			return
 		}
@@ -80,13 +83,13 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		dbUser.Provider = user.Provider
 		dbUser.ProviderID = user.UserID
 		dbUser.AvatarURL = user.AvatarURL
-		if err := database.DB.Save(&dbUser).Error; err != nil {
+		if err := database.DB.Save(dbUser).Error; err != nil {
 			http.Error(w, "Failed to update user", http.StatusInternalServerError)
 			return
 		}
 	}
 
-	token, err := h.authService.Login(dbUser.Email, "")
+	accessToken, refreshToken, err := h.authService.LoginWithRefreshProvider(dbUser.Email, "", "google")
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
 			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
@@ -96,13 +99,25 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		return
 	}
 
-	response := apiModels.LoginResponse{Token: token}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(response)
+	h.authService.SetRefreshCookie(
+		w,
+		refreshToken,
+		time.Now().Add(h.authService.GetRefreshTokenTTL()),
+	)
+
+	// Determine Frontend URL
+	frontendURL := os.Getenv("FRONTEND_URL")
+	if frontendURL == "" {
+		frontendURL = "http://localhost:3000"
+	}
+
+	// Redirect to Frontend with Access Token
+	redirectURL := fmt.Sprintf("%s?token=%s", frontendURL, accessToken)
+	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
 }
 
 func addGoogleProvider(r *http.Request) {
 	q := r.URL.Query()
-	q.Add("provider", "google")
+	q.Add("provider", provider)
 	r.URL.RawQuery = q.Encode()
 }

@@ -21,11 +21,6 @@ func (m *MockAuthService) Register(email, username, password string) (*internalM
 	return args.Get(0).(*internalModels.User), args.Error(1)
 }
 
-func (m *MockAuthService) Login(email, password string) (string, error) {
-	args := m.Called(email, password)
-	return args.String(0), args.Error(1)
-}
-
 func (m *MockAuthService) LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (string, string, error) {
 	args := m.Called(email, password, refreshTokenTTL)
 	return args.String(0), args.String(1), args.Error(2)

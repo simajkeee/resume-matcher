@@ -5,6 +5,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
+	"os"
 	"resume-matcher/internal/models"
 	"resume-matcher/internal/services/mail"
 	"resume-matcher/internal/services/verification"
@@ -24,8 +27,8 @@ var (
 // Service defines the interface for authentication operations
 type Service interface {
 	Register(email, username, password string) (*models.User, error)
-	Login(email, password string) (string, error)
-	LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error)
+	LoginWithRefreshNoProvider(email, password string) (accessToken string, refreshToken string, err error)
+	LoginWithRefreshProvider(email, password, provider string) (accessToken string, refreshToken string, err error)
 	RefreshAccessToken(refreshTokenString string) (string, error)
 	RevokeRefreshToken(tokenString string) error
 	ValidateToken(tokenString string) (jwt.MapClaims, error)
@@ -34,6 +37,10 @@ type Service interface {
 	ResendVerification(email string) error
 	ForgotPassword(email string) error
 	ResetPassword(token, newPassword string) error
+	GetJWTSecret() []byte
+	SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time)
+	GetAccessTokenTTL() time.Duration
+	GetRefreshTokenTTL() time.Duration
 }
 
 // AuthService provides authentication functionality
@@ -44,7 +51,6 @@ type AuthService struct {
 	verificationService    verification.Service
 	mailService            mail.Service
 	jwtSecret              []byte
-	accessTokenTTL         time.Duration
 }
 
 // NewAuthService creates a new authentication service
@@ -54,8 +60,6 @@ func NewAuthService(
 	passwordResetTokenRepo models.PasswordResetTokenRepository,
 	verificationService verification.Service,
 	mailService mail.Service,
-	jwtSecret string,
-	accessTokenTTL time.Duration,
 ) Service {
 	return &AuthService{
 		userRepo:               userRepo,
@@ -63,9 +67,36 @@ func NewAuthService(
 		passwordResetTokenRepo: passwordResetTokenRepo,
 		verificationService:    verificationService,
 		mailService:            mailService,
-		jwtSecret:              []byte(jwtSecret),
-		accessTokenTTL:         accessTokenTTL,
+		jwtSecret:              []byte(os.Getenv("JWT_SECRET")),
 	}
+}
+
+func (s *AuthService) GetAccessTokenTTL() time.Duration {
+	accessTokenExpiryStr := os.Getenv("AUTH_ACCESS_TOKEN_EXPIRY")
+	accessTokenExpiry := 15 * time.Minute
+	if accessTokenExpiryStr != "" {
+		if d, err := time.ParseDuration(accessTokenExpiryStr); err == nil {
+			accessTokenExpiry = d
+		} else {
+			log.Printf("Invalid ACCESS_TOKEN_EXPIRY format: %v, defaulting to 15m", err)
+		}
+	}
+
+	return accessTokenExpiry
+}
+
+func (s *AuthService) GetRefreshTokenTTL() time.Duration {
+	refreshTokenExpiryStr := os.Getenv("AUTH_REFRESH_TOKEN_EXPIRY")
+	refreshTokenExpiry := 24 * time.Hour
+	if refreshTokenExpiryStr != "" {
+		if d, err := time.ParseDuration(refreshTokenExpiryStr); err == nil {
+			refreshTokenExpiry = d
+		} else {
+			log.Printf("Invalid REFRESH_TOKEN_EXPIRY format: %v, defaulting to 24h", err)
+		}
+	}
+
+	return refreshTokenExpiry
 }
 
 // Register creates a new user with the provided credentials
@@ -98,33 +129,27 @@ func (s *AuthService) Register(email, username, password string) (*models.User, 
 	return user, nil
 }
 
-// Login authenticates a user and returns an access token
-func (s *AuthService) Login(email, password string) (string, error) {
-	// Get the user from the database
-	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
-	if err != nil {
-		return "", ErrInvalidCredentials
-	}
-	// Verify the password
-	if err := VerifyPassword(user.PasswordHash, password); err != nil {
-		return "", ErrInvalidCredentials
-	}
-	// Generate an access token
-	token, err := s.generateAccessToken(user)
-	if err != nil {
-		return "", err
-	}
-	return token, nil
-}
-
-// LoginWithRefresh authenticates a user and returns both access and refresh tokens
-func (s *AuthService) LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (accessToken string, refreshToken string, err error) {
+// LoginWithRefreshNoProvider authenticates a user and returns both access and refresh tokens
+func (s *AuthService) LoginWithRefreshNoProvider(email, password string) (accessToken string, refreshToken string, err error) {
 	// Get the user from the database
 	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
 	if err != nil {
 		return "", "", ErrInvalidCredentials
 	}
 
+	return s.loginRefresh(user, password)
+}
+
+func (s *AuthService) LoginWithRefreshProvider(email, password, provider string) (accessToken string, refreshToken string, err error) {
+	user, err := s.userRepo.GetUserByEmailAndProvider(email, provider)
+	if err != nil {
+		return "", "", ErrInvalidCredentials
+	}
+
+	return s.loginRefresh(user, password)
+}
+
+func (s *AuthService) loginRefresh(user *models.User, password string) (accessToken string, refreshToken string, err error) {
 	// Verify the password
 	if err := VerifyPassword(user.PasswordHash, password); err != nil {
 		return "", "", ErrInvalidCredentials
@@ -137,12 +162,24 @@ func (s *AuthService) LoginWithRefresh(email, password string, refreshTokenTTL t
 	}
 
 	// Create a refresh token
-	token, err := s.refreshTokenRepo.CreateRefreshToken(user.ID, refreshTokenTTL)
+	token, err := s.refreshTokenRepo.CreateRefreshToken(user.ID, s.GetRefreshTokenTTL())
 	if err != nil {
 		return "", "", err
 	}
 
 	return accessToken, token.Token, nil
+}
+
+func (s *AuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/",
+		Expires:  expiresAt,
+		HttpOnly: true,
+		Secure:   os.Getenv("APP_ENV") == "prod",
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 // RefreshAccessToken creates a new access token using a refresh token
@@ -184,7 +221,7 @@ func (s *AuthService) RevokeRefreshToken(tokenString string) error {
 // generateAccessToken creates a new JWT access token
 func (s *AuthService) generateAccessToken(user *models.User) (string, error) {
 	// Set the expiration time
-	expirationTime := time.Now().Add(s.accessTokenTTL)
+	expirationTime := time.Now().Add(s.GetAccessTokenTTL())
 	// Create the JWT claims
 	claims := jwt.MapClaims{
 		"sub":      user.ID.String(),      // subject (user ID)
@@ -196,7 +233,9 @@ func (s *AuthService) generateAccessToken(user *models.User) (string, error) {
 	// Create the token with claims
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	// Sign the token with our secret key
-	tokenString, err := token.SignedString(s.jwtSecret)
+	tokenString, err := token.SignedString(
+		s.GetJWTSecret(),
+	)
 	if err != nil {
 		return "", err
 	}
@@ -211,7 +250,7 @@ func (s *AuthService) ValidateToken(tokenString string) (jwt.MapClaims, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, ErrInvalidToken
 		}
-		return s.jwtSecret, nil
+		return s.GetJWTSecret(), nil
 	})
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {
@@ -321,4 +360,9 @@ func (s *AuthService) ResetPassword(token, newPassword string) error {
 	}
 
 	return nil
+}
+
+// GetJWTSecret returns the JWT secret key
+func (s *AuthService) GetJWTSecret() []byte {
+	return s.jwtSecret
 }

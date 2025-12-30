@@ -10,7 +10,7 @@
     </div>
 
     <AnalysisResults
-        v-if="results"
+        v-if="userStore.isLoggedIn && results"
         :score="results.score"
         :missing-keywords="results.missing_keywords"
         :suggestion="results.suggestion"
@@ -24,8 +24,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRuntimeConfig } from '#imports'
+import { useRoute, useRouter } from 'vue-router'
 
 const config = useRuntimeConfig()
+const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
 
 const loading = ref(false)
 const optimizing = ref(false)
@@ -39,6 +43,14 @@ const currentJobDesc = ref('')
 
 
 const { apiFetch } = useApi()
+
+const handleApiError = (err: any, defaultMsg: string) => {
+    if (err.statusCode === 401 || err.response?.status === 401) {
+         error.value = "To continue analyzing your resume, please login."
+    } else {
+         error.value = defaultMsg + (err.message ? ': ' + err.message : '')
+    }
+}
 
 const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
     loading.value = true
@@ -57,11 +69,7 @@ const handleAnalyze = async ({ resume, jobDesc }: { resume: string; jobDesc: str
         // Save results to localStorage
         localStorage.setItem('analysis_results_data', JSON.stringify(data))
     } catch (err: any) {
-        if (err.statusCode === 401 || err.response?.status === 401) {
-             error.value = "Session expired. Please log in again."
-        } else {
-             error.value = err.message || 'Analysis failed. Please try again.'
-        }
+        handleApiError(err, 'Analysis failed')
     } finally {
         loading.value = false
     }
@@ -78,11 +86,7 @@ const handleOptimize = async () => {
         // Save optimized state
         localStorage.setItem('optimized_resume_text', data.optimized_resume)
     } catch (err: any) {
-        if (err.statusCode === 401 || err.response?.status === 401) {
-             error.value = "Session expired. Please log in again."
-        } else {
-            error.value = 'Optimization failed. ' + (err.message || '')
-        }
+        handleApiError(err, 'Optimization failed')
     } finally {
         optimizing.value = false
     }
@@ -90,6 +94,18 @@ const handleOptimize = async () => {
 
 // Restore state on mount
 onMounted(() => {
+    // Check for Google OAuth token
+    const token = route.query.token as string
+    if (token) {
+        localStorage.setItem('access_token', token)
+        userStore.isLoggedIn = true
+        
+        // Remove token from URL without refresh
+        const query = { ...route.query }
+        delete query.token
+        router.replace({ query })
+    }
+
     // No warmup needed for Cloud API
 
 

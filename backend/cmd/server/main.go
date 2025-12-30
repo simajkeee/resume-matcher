@@ -46,15 +46,6 @@ func main() {
 	verificationTokenRepo := models.NewVerificationTokenRepository()
 	passwordResetTokenRepo := models.NewPasswordResetTokenRepository()
 	// Create services
-	accessTokenExpiryStr := os.Getenv("ACCESS_TOKEN_EXPIRY")
-	accessTokenExpiry := 15 * time.Minute
-	if accessTokenExpiryStr != "" {
-		if d, err := time.ParseDuration(accessTokenExpiryStr); err == nil {
-			accessTokenExpiry = d
-		} else {
-			log.Printf("Invalid ACCESS_TOKEN_EXPIRY format: %v, defaulting to 15m", err)
-		}
-	}
 
 	mailFrom := os.Getenv("MAIL_FROM")
 	var mailService mail.Service
@@ -72,12 +63,9 @@ func main() {
 		passwordResetTokenRepo,
 		verificationService,
 		mailService,
-		os.Getenv("JWT_SECRET"),
-		accessTokenExpiry,
 	)
-	googleAuthService := auth.NewGoogleAuthService()
-	googleAuthService.NewAuth()
-	// Create handlers
+
+	auth.NewGoogleAuthService()
 	authHandler := handlers.NewAuthHandler(authService)
 	googleAuthHandler := handlers.NewGoogleAuthHandler(authService)
 	userHandler := handlers.NewUserHandler(userRepo)
