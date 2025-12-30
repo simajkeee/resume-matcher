@@ -6,12 +6,22 @@ import (
 	"log"
 	"net/http"
 
-	"resume-matcher/internal/handlers/models"
+	hModels "resume-matcher/internal/handlers/models"
 	"resume-matcher/internal/llm"
+	"resume-matcher/internal/middleware"
+	"resume-matcher/internal/models"
 )
 
-func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
-	var req models.ResumeJobRequest
+type ResumeHandler struct {
+	userRepo models.UserRepository
+}
+
+func NewResumeHandler(userRepo models.UserRepository) *ResumeHandler {
+	return &ResumeHandler{userRepo: userRepo}
+}
+
+func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
+	var req hModels.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -28,6 +38,20 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check limit if user is authenticated
+	if userID, ok := middleware.GetUserID(r); ok {
+		allowed, err := h.userRepo.CheckAndIncrementAnalysisCount(userID)
+		if err != nil {
+			log.Printf("Limit Check Error: %v\n", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+		if !allowed {
+			http.Error(w, "Daily analysis limit reached (5/day)", http.StatusForbidden)
+			return
+		}
+	}
+
 	// Call Gemini
 	result, err := llm.AnalyzeResume(req.Resume, req.JobDesc)
 	if err != nil {
@@ -40,8 +64,8 @@ func AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(result)
 }
 
-func OptimizeHandler(w http.ResponseWriter, r *http.Request) {
-	var req models.ResumeJobRequest
+func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) {
+	var req hModels.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

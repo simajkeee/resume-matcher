@@ -69,6 +69,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authService)
 	googleAuthHandler := handlers.NewGoogleAuthHandler(authService)
 	userHandler := handlers.NewUserHandler(userRepo)
+	resumeHandler := handlers.NewResumeHandler(userRepo)
 
 	// Initialize router
 	r := mux.NewRouter()
@@ -118,8 +119,8 @@ func main() {
 	protected.Use(middleware.AuthMiddleware(authService))
 	protected.HandleFunc("/profile", userHandler.Profile).Methods("GET")
 
-	protected.HandleFunc("/analyze", handlers.AnalyzeHandler).Methods("POST")
-	protected.HandleFunc("/optimize", handlers.OptimizeHandler).Methods("POST")
+	protected.HandleFunc("/analyze", resumeHandler.AnalyzeHandler).Methods("POST")
+	protected.HandleFunc("/optimize", resumeHandler.OptimizeHandler).Methods("POST")
 
 	port := os.Getenv("PORT")
 	if port == "" {

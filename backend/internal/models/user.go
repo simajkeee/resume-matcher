@@ -9,16 +9,18 @@ import (
 
 // User represents a user in our system
 type User struct {
-	ID           uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	Email        string    `gorm:"unique;not null"`
-	Provider     string    `gorm:"default:null"`
-	ProviderID   string    `gorm:"default:null"`
-	AvatarURL    string    `gorm:"default:null"`
-	Username     string    `gorm:"default:null"`
-	PasswordHash string    `gorm:"default:null"`
-	IsVerified   bool      `gorm:"default:false"`
-	CreatedAt    time.Time
-	LastLogin    *time.Time
+	ID               uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
+	Email            string    `gorm:"unique;not null"`
+	Provider         string    `gorm:"default:null"`
+	ProviderID       string    `gorm:"default:null"`
+	AvatarURL        string    `gorm:"default:null"`
+	Username         string    `gorm:"default:null"`
+	PasswordHash     string    `gorm:"default:null"`
+	IsVerified       bool      `gorm:"default:false"`
+	CreatedAt        time.Time
+	LastLogin        *time.Time
+	AnalysisCount    int        `gorm:"default:0"`
+	LastAnalysisDate *time.Time `gorm:"default:null"`
 }
 
 // UserRepository defines the interface for user data operations
@@ -31,6 +33,7 @@ type UserRepository interface {
 	GetUserByID(id uuid.UUID) (*User, error)
 	UpdateUserPassword(id uuid.UUID, passwordHash string) error
 	UpdateUserVerified(id uuid.UUID, verified bool) error
+	CheckAndIncrementAnalysisCount(id uuid.UUID) (bool, error)
 }
 
 // DBUserRepository handles database operations for users
@@ -115,4 +118,32 @@ func (r *DBUserRepository) UpdateUserPassword(id uuid.UUID, passwordHash string)
 // UpdateUserVerified updates the verification status of a user
 func (r *DBUserRepository) UpdateUserVerified(id uuid.UUID, verified bool) error {
 	return database.DB.Model(&User{}).Where("id = ?", id).Update("is_verified", verified).Error
+}
+
+// CheckAndIncrementAnalysisCount checks if the user has reached the daily limit and increments the count if not.
+// Returns true if allowed, false if limit reached.
+func (r *DBUserRepository) CheckAndIncrementAnalysisCount(id uuid.UUID) (bool, error) {
+	var user User
+	if err := database.DB.First(&user, "id = ?", id).Error; err != nil {
+		return false, err
+	}
+
+	now := time.Now()
+	// Reset count if last analysis was on a different day
+	if user.LastAnalysisDate == nil || user.LastAnalysisDate.Day() != now.Day() || user.LastAnalysisDate.Month() != now.Month() || user.LastAnalysisDate.Year() != now.Year() {
+		user.AnalysisCount = 0
+	}
+
+	if user.AnalysisCount >= 5 {
+		return false, nil
+	}
+
+	user.AnalysisCount++
+	user.LastAnalysisDate = &now
+
+	if err := database.DB.Save(&user).Error; err != nil {
+		return false, err
+	}
+
+	return true, nil
 }
