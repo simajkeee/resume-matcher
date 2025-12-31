@@ -1,13 +1,11 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
 	"resume-matcher/internal/middleware"
-	"resume-matcher/pkg/captcha"
 )
 
 // AuthHandler contains HTTP handlers for authentication
@@ -71,8 +69,7 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 	var req struct {
 		Email string `json:"email"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -102,14 +99,12 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 
 func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	var req models.ForgotPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
 	// Verify CAPTCHA
-	if err := captcha.VerifyToken(req.CaptchaToken, getIP(r)); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, "Captcha verification failed")
+	if !verifyCaptcha(w, r, req.CaptchaToken) {
 		return
 	}
 
@@ -132,8 +127,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	var req models.ResetPasswordRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

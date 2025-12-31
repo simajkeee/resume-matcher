@@ -1,12 +1,11 @@
 package verification
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"resume-matcher/internal/models"
 	"resume-matcher/internal/services/mail"
+	"resume-matcher/pkg/crypto"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,14 +38,13 @@ func NewVerificationService(verificationTokenRepo models.VerificationTokenReposi
 
 func (s *VerificationService) InitiateVerification(userID uuid.UUID, email string) error {
 	// Generate verification token
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
+	token, err := crypto.GenerateSecureToken(32)
+	if err != nil {
 		return err
 	}
-	token := hex.EncodeToString(tokenBytes)
 
 	// Save verification token (24 hours expiry)
-	_, err := s.verificationTokenRepo.CreateToken(userID, token, 24*time.Hour)
+	_, err = s.verificationTokenRepo.CreateToken(userID, token, 24*time.Hour)
 	if err != nil {
 		return err
 	}
@@ -71,7 +69,7 @@ func (s *VerificationService) VerifyEmail(tokenString string) error {
 	}
 
 	// Check expiration
-	if time.Now().After(token.ExpiresAt) {
+	if crypto.IsTokenExpired(token.ExpiresAt) {
 		return ErrExpiredToken
 	}
 

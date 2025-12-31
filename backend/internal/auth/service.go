@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
@@ -11,6 +9,7 @@ import (
 	"resume-matcher/internal/models"
 	"resume-matcher/internal/services/mail"
 	"resume-matcher/internal/services/verification"
+	"resume-matcher/pkg/config"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -82,31 +81,11 @@ func NewAuthService(
 }
 
 func (s *AuthService) GetAccessTokenTTL() time.Duration {
-	accessTokenExpiryStr := os.Getenv("AUTH_ACCESS_TOKEN_EXPIRY")
-	accessTokenExpiry := 15 * time.Minute
-	if accessTokenExpiryStr != "" {
-		if d, err := time.ParseDuration(accessTokenExpiryStr); err == nil {
-			accessTokenExpiry = d
-		} else {
-			log.Printf("Invalid ACCESS_TOKEN_EXPIRY format: %v, defaulting to 15m", err)
-		}
-	}
-
-	return accessTokenExpiry
+	return config.GetDurationFromEnv("AUTH_ACCESS_TOKEN_EXPIRY", 15*time.Minute)
 }
 
 func (s *AuthService) GetRefreshTokenTTL() time.Duration {
-	refreshTokenExpiryStr := os.Getenv("AUTH_REFRESH_TOKEN_EXPIRY")
-	refreshTokenExpiry := 24 * time.Hour
-	if refreshTokenExpiryStr != "" {
-		if d, err := time.ParseDuration(refreshTokenExpiryStr); err == nil {
-			refreshTokenExpiry = d
-		} else {
-			log.Printf("Invalid REFRESH_TOKEN_EXPIRY format: %v, defaulting to 24h", err)
-		}
-	}
-
-	return refreshTokenExpiry
+	return config.GetDurationFromEnv("AUTH_REFRESH_TOKEN_EXPIRY", 24*time.Hour)
 }
 
 // Register creates a new user with the provided credentials
@@ -193,28 +172,25 @@ func (s *AuthService) loginRefresh(user *models.User, password string) (accessTo
 	return accessToken, token.Token, nil
 }
 
-func (s *AuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time) {
+// setAuthCookie sets an authentication cookie with consistent security settings.
+func (s *AuthService) setAuthCookie(w http.ResponseWriter, name, value string, expiresAt time.Time, httpOnly bool) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    refreshToken,
+		Name:     name,
+		Value:    value,
 		Path:     "/",
 		Expires:  expiresAt,
-		HttpOnly: true,
+		HttpOnly: httpOnly,
 		Secure:   os.Getenv("APP_ENV") == "prod",
-		SameSite: http.SameSiteStrictMode, // Strict for better CSRF protection
+		SameSite: http.SameSiteStrictMode,
 	})
 }
 
+func (s *AuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time) {
+	s.setAuthCookie(w, "refresh_token", refreshToken, expiresAt, true)
+}
+
 func (s *AuthService) SetAccessCookie(w http.ResponseWriter, accessToken string, expiresAt time.Time) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "access_token",
-		Value:    accessToken,
-		Path:     "/",
-		Expires:  expiresAt,
-		HttpOnly: false, // Frontend needs to read this for API calls
-		Secure:   os.Getenv("APP_ENV") == "prod",
-		SameSite: http.SameSiteStrictMode, // Strict for better CSRF protection
-	})
+	s.setAuthCookie(w, "access_token", accessToken, expiresAt, false) // Frontend needs to read this
 }
 
 // RefreshAccessToken creates a new access token using a refresh token
@@ -229,7 +205,7 @@ func (s *AuthService) RefreshAccessToken(refreshTokenString string) (string, err
 	}
 
 	// Check if the token has expired
-	if time.Now().After(token.ExpiresAt) {
+	if IsTokenExpired(token.ExpiresAt) {
 		return "", ErrExpiredToken
 	}
 
@@ -337,11 +313,10 @@ func (s *AuthService) ForgotPassword(email string) error {
 	_ = s.passwordResetTokenRepo.DeleteAllTokensForUser(user.ID)
 
 	// Generate reset token
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
+	token, err := GenerateSecureToken(32)
+	if err != nil {
 		return err
 	}
-	token := hex.EncodeToString(tokenBytes)
 
 	// Save token (1 hour expiry)
 	_, err = s.passwordResetTokenRepo.CreateToken(user.ID, token, 1*time.Hour)
@@ -375,9 +350,7 @@ func (s *AuthService) ResetPassword(token, newPassword string) error {
 	}
 
 	// 2. Check expiration
-	if time.Now().After(resetToken.ExpiresAt) {
-		// Delete expired token to clean up? Or leave it to cron?
-		// Better to delete it so they can't try again with expired token logic if we had one.
+	if IsTokenExpired(resetToken.ExpiresAt) {
 		_ = s.passwordResetTokenRepo.DeleteToken(token)
 		return ErrExpiredToken
 	}

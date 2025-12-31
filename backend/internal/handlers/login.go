@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -30,13 +29,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req models.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
-		return
-	}
-
-	if err := models.Validate.Struct(req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, formatValidationError(err))
+	if !decodeAndValidate(w, r, &req) {
 		return
 	}
 
