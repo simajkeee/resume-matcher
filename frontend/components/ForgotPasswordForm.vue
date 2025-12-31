@@ -17,6 +17,8 @@
       <p v-if="emailError" class="mt-1 text-xs text-red-500">{{ emailError }}</p>
     </div>
 
+    <Turnstile :site-key="config.public.turnstileSiteKey" @verify="onVerify" class="flex justify-center" />
+
     <button 
       type="submit" 
       :disabled="isLoading"
@@ -35,17 +37,24 @@
 import { ref } from 'vue'
 import { z } from 'zod'
 import { useRuntimeConfig } from '#imports'
+import Turnstile from './Turnstile.vue'
 
 const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
+const config = useRuntimeConfig()
 const email = ref('')
 const error = ref('')
 const emailError = ref('')
 const isLoading = ref(false)
+const captchaToken = ref('')
 
 import { emailSchema } from '@/utils/validation'
+
+const onVerify = (token: string) => {
+    captchaToken.value = token
+}
 
 const handleSubmit = async () => {
   error.value = ''
@@ -58,16 +67,23 @@ const handleSubmit = async () => {
     return
   }
 
+  if (!captchaToken.value) {
+      error.value = 'Please complete the CAPTCHA check'
+      return
+  }
+
   isLoading.value = true
 
   try {
-    const config = useRuntimeConfig()
     const response = await fetch(`${config.public.apiBase}/auth/forgot-password`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email: email.value }),
+      body: JSON.stringify({ 
+          email: email.value,
+          captcha_token: captchaToken.value
+      }),
     })
 
     const data = await response.json()

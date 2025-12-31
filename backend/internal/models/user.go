@@ -75,7 +75,7 @@ func (r *DBUserRepository) GetUserByEmail(email string) (*User, error) {
 // GetVerifiedUserByEmailNoProvider retrieves a user by their email address no provider is set
 func (r *DBUserRepository) GetVerifiedUserByEmailNoProvider(email string) (*User, error) {
 	var user User
-	if err := database.DB.First(&user, "email = ? AND is_verified = true AND provider is null", email).Error; err != nil {
+	if err := database.DB.First(&user, "email = ? AND is_verified = true AND (provider is null OR provider = '')", email).Error; err != nil {
 		return nil, err
 	}
 
@@ -84,7 +84,7 @@ func (r *DBUserRepository) GetVerifiedUserByEmailNoProvider(email string) (*User
 
 func (r *DBUserRepository) GetUnverifiedUserByEmailNoProvider(email string) (*User, error) {
 	var user User
-	if err := database.DB.First(&user, "email = ? AND is_verified = false AND provider is null", email).Error; err != nil {
+	if err := database.DB.First(&user, "email = ? AND is_verified = false AND (provider is null OR provider = '')", email).Error; err != nil {
 		return nil, err
 	}
 

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"resume-matcher/pkg/captcha"
 )
 
 // AuthHandler contains HTTP handlers for authentication
@@ -97,11 +98,15 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Email string `json:"email"`
-	}
+	var req models.ForgotPasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	// Verify CAPTCHA
+	if err := captcha.VerifyToken(req.CaptchaToken, getIP(r)); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, "Captcha verification failed")
 		return
 	}
 
@@ -123,17 +128,14 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Token    string `json:"token"`
-		Password string `json:"password"`
-	}
+	var req models.ResetPasswordRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
 		return
 	}
 
-	if req.Token == "" || req.Password == "" {
-		sendErrorResponse(w, http.StatusBadRequest, "Token and password are required")
+	if err := models.Validate.Struct(req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, "Password must be at least 8 characters with one uppercase letter and one special character")
 		return
 	}
 

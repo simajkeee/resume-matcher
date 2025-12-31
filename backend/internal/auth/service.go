@@ -39,6 +39,7 @@ type Service interface {
 	ResetPassword(token, newPassword string) error
 	GetJWTSecret() []byte
 	SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time)
+	SetAccessCookie(w http.ResponseWriter, accessToken string, expiresAt time.Time)
 	GetAccessTokenTTL() time.Duration
 	GetRefreshTokenTTL() time.Duration
 }
@@ -150,9 +151,19 @@ func (s *AuthService) LoginWithRefreshProvider(email, password, provider string)
 }
 
 func (s *AuthService) loginRefresh(user *models.User, password string) (accessToken string, refreshToken string, err error) {
-	// Verify the password
-	if err := VerifyPassword(user.PasswordHash, password); err != nil {
-		return "", "", ErrInvalidCredentials
+	// OAuth users have the placeholder - they authenticate via provider, not password
+	// Traditional users must verify password
+	if user.PasswordHash == OAuthPasswordPlaceholder {
+		// OAuth user - ensure they have a valid provider set
+		if user.Provider == "" {
+			return "", "", ErrInvalidCredentials
+		}
+		// Password verification is skipped for OAuth users
+	} else {
+		// Traditional user - verify password
+		if err := VerifyPassword(user.PasswordHash, password); err != nil {
+			return "", "", ErrInvalidCredentials
+		}
 	}
 
 	// Generate an access token
@@ -177,6 +188,18 @@ func (s *AuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken strin
 		Path:     "/",
 		Expires:  expiresAt,
 		HttpOnly: true,
+		Secure:   os.Getenv("APP_ENV") == "prod",
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (s *AuthService) SetAccessCookie(w http.ResponseWriter, accessToken string, expiresAt time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "access_token",
+		Value:    accessToken,
+		Path:     "/",
+		Expires:  expiresAt,
+		HttpOnly: false, // Frontend needs to read this for API calls
 		Secure:   os.Getenv("APP_ENV") == "prod",
 		SameSite: http.SameSiteLaxMode,
 	})

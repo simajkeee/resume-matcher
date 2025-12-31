@@ -67,6 +67,8 @@
         Google
     </a>
     
+    <Turnstile :site-key="config.public.turnstileSiteKey" @verify="onVerify" class="flex justify-center" />
+
     <Button type="submit" label="Sign Up" :loading="loading" class="w-full" />
   </Form>
 </template>
@@ -77,6 +79,7 @@ import { Form } from '@primevue/forms';
 import { zodResolver } from '@primevue/forms/resolvers/zod';
 import { z } from 'zod';
 import { useRuntimeConfig, useUserStore } from '#imports'
+import Turnstile from './Turnstile.vue' // Explicit import just in case
 
 const config = useRuntimeConfig()
 const { signup, resendVerification } = useUserStore()
@@ -89,6 +92,7 @@ const globalError = ref('')
 const loading = ref(false)
 const success = ref(false)
 const submittedEmail = ref('')
+const captchaToken = ref('')
 
 import { emailSchema, passwordSchema, getPasswordCriteria } from '@/utils/validation'
 
@@ -104,15 +108,26 @@ const resolver = zodResolver(
     })
 );
 
+const onVerify = (token: string) => {
+    captchaToken.value = token
+}
+
 const onFormSubmit = async ({ valid, values }: any) => {
+    globalError.value = ''
+    
     if (valid) {
+        if (!captchaToken.value) {
+            globalError.value = 'Please complete the CAPTCHA check'
+            return
+        }
+
         loading.value = true
-        globalError.value = ''
         const result = await signup({
             username: values.name,
             email: values.email,
             password: values.password,
-            confirm_password: values.confirmPassword
+            confirm_password: values.confirmPassword,
+            captcha_token: captchaToken.value
         });
         loading.value = false
         
@@ -120,6 +135,7 @@ const onFormSubmit = async ({ valid, values }: any) => {
             submittedEmail.value = values.email
             success.value = true
         } else {
+             // Reset captcha on failure? Probably good idea but simplified here
              globalError.value = result?.error || 'Signup failed'
         }
     }

@@ -4,6 +4,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// OAuthPasswordPlaceholder is used for OAuth users who don't have a password.
+// This value cannot be verified by bcrypt since it's not a valid bcrypt hash.
+const OAuthPasswordPlaceholder = "OAUTH_NO_PASSWORD"
+
 // HashPassword creates a bcrypt hash from a plain-text password
 func HashPassword(password string) (string, error) {
 	// The cost determines how computationally expensive the hash is

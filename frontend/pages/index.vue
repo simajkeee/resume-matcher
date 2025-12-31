@@ -30,17 +30,26 @@ const router = useRouter()
 const userStore = useUserStore()
 const analysisStore = useAnalysisStore()
 
+// Helper to get cookie value
+function getCookie(name: string): string | null {
+    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))
+    return match ? match[2] : null
+}
+
 // Restore state on mount
-onMounted(() => {
-    // Check for Google OAuth token
-    const token = route.query.token as string
-    if (token) {
-        localStorage.setItem('access_token', token)
-        userStore.isLoggedIn = true
-        
-        // Remove token from URL without refresh
+onMounted(async () => {
+    // Check for Google OAuth success (token now comes via cookie)
+    const oauthSuccess = route.query.oauth_success as string
+    if (oauthSuccess === 'true') {
+        const accessToken = getCookie('access_token')
+        if (accessToken) {
+            localStorage.setItem('access_token', accessToken)
+            userStore.isLoggedIn = true
+        }
+
+        // Remove oauth_success from URL without refresh
         const query = { ...route.query }
-        delete query.token
+        delete query.oauth_success
         router.replace({ query })
     }
 

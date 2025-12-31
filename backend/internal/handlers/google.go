@@ -58,19 +58,14 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		username = user.Email
 	}
 	if err != nil {
-		passwordHash, err := auth.HashPassword("")
-		if err != nil {
-			http.Error(w, "Failed to hash password", http.StatusInternalServerError)
-			return
-		}
-		// Create new user
+		// Create new user with OAuth placeholder (not a valid bcrypt hash)
 		dbUser = &models.User{
 			Username:     username,
 			Email:        user.Email,
 			Provider:     user.Provider,
 			ProviderID:   user.UserID,
 			AvatarURL:    user.AvatarURL,
-			PasswordHash: passwordHash,
+			PasswordHash: auth.OAuthPasswordPlaceholder,
 			IsVerified:   true,
 		}
 		if err := database.DB.Create(dbUser).Error; err != nil {
@@ -105,14 +100,20 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		time.Now().Add(h.authService.GetRefreshTokenTTL()),
 	)
 
+	h.authService.SetAccessCookie(
+		w,
+		accessToken,
+		time.Now().Add(h.authService.GetAccessTokenTTL()),
+	)
+
 	// Determine Frontend URL
 	frontendURL := os.Getenv("FRONTEND_URL")
 	if frontendURL == "" {
 		frontendURL = "http://localhost:3000"
 	}
 
-	// Redirect to Frontend with Access Token
-	redirectURL := fmt.Sprintf("%s?token=%s", frontendURL, accessToken)
+	// Redirect to Frontend with oauth_success flag (no token in URL)
+	redirectURL := fmt.Sprintf("%s?oauth_success=true", frontendURL)
 	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
 }
 

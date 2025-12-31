@@ -6,12 +6,19 @@ import (
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"resume-matcher/pkg/captcha"
 )
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req models.RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+
+	// Verify CAPTCHA
+	if err := captcha.VerifyToken(req.CaptchaToken, getIP(r)); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, "Captcha verification failed")
 		return
 	}
 

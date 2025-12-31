@@ -40,6 +40,7 @@ type RegisterRequest struct {
 	Username        string `json:"username" validate:"required,min=3"`
 	Password        string `json:"password" validate:"required,min=8,password_complexity"`
 	ConfirmPassword string `json:"confirm_password" validate:"required,min=8,password_complexity"`
+	CaptchaToken    string `json:"captcha_token" validate:"required"`
 }
 
 type ResumeJobRequest struct {
@@ -50,4 +51,14 @@ type ResumeJobRequest struct {
 // RefreshRequest represents the refresh token payload
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
+}
+
+type ForgotPasswordRequest struct {
+	Email        string `json:"email" validate:"required,email"`
+	CaptchaToken string `json:"captcha_token" validate:"required"`
+}
+
+type ResetPasswordRequest struct {
+	Token    string `json:"token" validate:"required"`
+	Password string `json:"password" validate:"required,min=8,password_complexity"`
 }

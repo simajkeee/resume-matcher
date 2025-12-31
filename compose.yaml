@@ -22,6 +22,7 @@ services:
       - MAIL_FROM=${MAIL_FROM}
       - RESEND_API_KEY=${RESEND_API_KEY}
       - MAILTRAP_API_KEY=${MAILTRAP_API_KEY}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
     networks:
       - resume-net
     develop:
