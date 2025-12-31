@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -60,7 +59,8 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	result, err := llm.AnalyzeResume(req.Resume, req.JobDesc)
 	if err != nil {
 		logger.Error(r.Context(), "resume_analysis_failed", err)
-		http.Error(w, fmt.Sprintf("Analysis Failed: %v", err), http.StatusInternalServerError)
+		// Return generic error to user to prevent internal detail leakage
+		http.Error(w, "Analysis service is temporarily unavailable", http.StatusInternalServerError)
 		return
 	}
 

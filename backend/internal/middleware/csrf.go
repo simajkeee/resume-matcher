@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -26,22 +27,39 @@ func CSRFProtection(next http.Handler) http.Handler {
 		if r.Method == "POST" || r.Method == "PUT" || r.Method == "DELETE" || r.Method == "PATCH" {
 			origin := r.Header.Get("Origin")
 			referer := r.Header.Get("Referer")
+			clientIP := getClientIP(r)
 
 			// Check Origin header first (preferred)
 			if origin != "" {
 				if !isAllowedOrigin(origin, allowedOrigin) {
+					slog.WarnContext(r.Context(), "csrf_invalid_origin",
+						slog.String("origin", origin),
+						slog.String("expected", allowedOrigin.String()),
+						slog.String("path", r.URL.Path),
+						slog.String("client_ip", clientIP),
+					)
 					http.Error(w, "CSRF validation failed: invalid origin", http.StatusForbidden)
 					return
 				}
 			} else if referer != "" {
 				// Fall back to Referer header
 				if !isAllowedReferer(referer, allowedOrigin) {
+					slog.WarnContext(r.Context(), "csrf_invalid_referer",
+						slog.String("referer", referer),
+						slog.String("expected", allowedOrigin.String()),
+						slog.String("path", r.URL.Path),
+						slog.String("client_ip", clientIP),
+					)
 					http.Error(w, "CSRF validation failed: invalid referer", http.StatusForbidden)
 					return
 				}
 			} else {
 				// Both Origin and Referer are empty - reject for security
 				// This prevents CSRF attacks where headers can be stripped
+				slog.WarnContext(r.Context(), "csrf_missing_headers",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+				)
 				http.Error(w, "CSRF validation failed: missing origin and referer headers", http.StatusForbidden)
 				return
 			}

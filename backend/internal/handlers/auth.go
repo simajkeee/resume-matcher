@@ -53,6 +53,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	cookie, err := r.Cookie("refresh_token")
 	if err != nil {
+		logger.Error(r.Context(), "refresh_token_missing", err)
 		sendErrorResponse(w, http.StatusUnauthorized, "Refresh token required")
 		return
 	}

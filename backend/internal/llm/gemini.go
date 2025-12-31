@@ -81,7 +81,8 @@ Output STRICT JSON:
 	var result AnalysisResult
 	cleaned := cleanJSON(jsonText)
 	if err := json.Unmarshal([]byte(cleaned), &result); err != nil {
-		log.Printf("Raw Gemini Response: %s", jsonText)
+		// Log only metadata to prevent PII leakage from resume/job description content
+		log.Printf("Gemini response parse failed: response_length=%d, error=%v", len(jsonText), err)
 		return nil, fmt.Errorf("failed to parse analysis json: %v", err)
 	}
 

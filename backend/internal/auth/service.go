@@ -375,8 +375,8 @@ func (s *AuthService) ResetPassword(token, newPassword string) error {
 
 	// 5. Invalidate token (delete it)
 	if err := s.passwordResetTokenRepo.DeleteToken(token); err != nil {
-		// Log error but success for user
-		fmt.Printf("failed to delete used reset token: %v\n", err)
+		// Log error without exposing token value
+		fmt.Printf("failed to delete password reset token for user %s: %v\n", resetToken.UserID.String(), err)
 	}
 
 	return nil

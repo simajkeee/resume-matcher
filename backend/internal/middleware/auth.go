@@ -3,6 +3,7 @@ package middleware
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"strings"
@@ -22,9 +23,15 @@ const (
 func AuthMiddleware(authService auth.Service) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			clientIP := getClientIP(r)
+
 			// Extract token from Authorization header
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
+				slog.WarnContext(r.Context(), "auth_missing_header",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+				)
 				http.Error(w, "Authorization header required", http.StatusUnauthorized)
 				return
 			}
@@ -32,6 +39,10 @@ func AuthMiddleware(authService auth.Service) func(http.Handler) http.Handler {
 			// Check Bearer token format
 			parts := strings.Split(authHeader, " ")
 			if len(parts) != 2 || parts[0] != "Bearer" {
+				slog.WarnContext(r.Context(), "auth_invalid_format",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+				)
 				http.Error(w, "Invalid authorization format", http.StatusUnauthorized)
 				return
 			}
@@ -41,6 +52,11 @@ func AuthMiddleware(authService auth.Service) func(http.Handler) http.Handler {
 			// Validate the token
 			claims, err := authService.ValidateToken(tokenString)
 			if err != nil {
+				slog.WarnContext(r.Context(), "auth_invalid_token",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+					slog.String("error", err.Error()),
+				)
 				http.Error(w, "Invalid or expired token", http.StatusUnauthorized)
 				return
 			}
@@ -48,12 +64,20 @@ func AuthMiddleware(authService auth.Service) func(http.Handler) http.Handler {
 			// Extract user ID from claims
 			userIDStr, ok := claims["sub"].(string)
 			if !ok {
+				slog.WarnContext(r.Context(), "auth_invalid_claims",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+				)
 				http.Error(w, "Invalid token claims", http.StatusUnauthorized)
 				return
 			}
 
 			userID, err := uuid.Parse(userIDStr)
 			if err != nil {
+				slog.WarnContext(r.Context(), "auth_invalid_user_id",
+					slog.String("path", r.URL.Path),
+					slog.String("client_ip", clientIP),
+				)
 				http.Error(w, "Invalid user ID in token", http.StatusUnauthorized)
 				return
 			}

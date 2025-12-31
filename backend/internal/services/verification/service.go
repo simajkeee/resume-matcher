@@ -86,8 +86,8 @@ func (s *VerificationService) VerifyEmail(tokenString string) error {
 
 	// Delete used token
 	if err := s.verificationTokenRepo.DeleteToken(tokenString); err != nil {
-		// Log error
-		fmt.Printf("failed to delete token %s: %v\n", tokenString, err)
+		// Log error without exposing the token value
+		fmt.Printf("failed to delete verification token for user %s: %v\n", user.ID.String(), err)
 	}
 
 	return nil

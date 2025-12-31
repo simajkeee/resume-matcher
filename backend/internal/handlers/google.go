@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -102,11 +101,9 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 
 	accessToken, refreshToken, err := h.authService.LoginWithRefreshProvider(dbUser.Email, "", "google")
 	if err != nil {
-		if errors.Is(err, auth.ErrInvalidCredentials) {
-			http.Error(w, "Invalid credentials", http.StatusUnauthorized)
-		} else {
-			http.Error(w, "Internal server error", http.StatusInternalServerError)
-		}
+		logger.Error(r.Context(), "google_oauth_login_failed", err)
+		// Return generic error to prevent user enumeration
+		http.Error(w, "Authentication failed", http.StatusInternalServerError)
 		return
 	}
 
