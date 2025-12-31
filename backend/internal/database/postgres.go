@@ -2,7 +2,7 @@ package database
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"time"
 
@@ -29,12 +29,16 @@ func ConnectDB() {
 			Logger: logger.Default.LogMode(logger.Info),
 		})
 		if err == nil {
-			log.Println("Successfully connected to the database")
+			slog.Info("Successfully connected to the database")
 			return
 		}
-		log.Printf("Failed to connect to database (attempt %d/30): %v", i+1, err)
+		slog.Warn("Failed to connect to database",
+			slog.Int("attempt", i+1),
+			slog.String("error", err.Error()),
+		)
 		time.Sleep(2 * time.Second)
 	}
 
-	log.Fatal("Could not connect to the database after multiple attempts")
+	slog.Error("Could not connect to the database after multiple attempts")
+	os.Exit(1)
 }

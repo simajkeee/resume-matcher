@@ -18,6 +18,8 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
+
+	"resume-matcher/internal/logger"
 )
 
 func main() {
@@ -25,6 +27,9 @@ func main() {
 	if err != nil {
 		log.Println("No .env file found, relying on system environment variables")
 	}
+
+	// Initialize Logger
+	logger.Setup(os.Getenv("APP_ENV"))
 
 	// Connect to Database
 	database.ConnectDB()

@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/database"
+	"resume-matcher/internal/logger"
 	"resume-matcher/internal/models"
 	"time"
 
@@ -45,7 +45,7 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 
 	user, err := gothic.CompleteUserAuth(w, r)
 	if err != nil {
-		log.Printf("Google OAuth error: %v", err) // Log for debugging, don't expose to client
+		logger.Error(r.Context(), "google_oauth_callback_failed", err)
 		http.Error(w, "Authentication failed", http.StatusInternalServerError)
 		return
 	}
@@ -71,7 +71,7 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 			IsVerified:   true,
 		}
 		if err := database.DB.Create(dbUser).Error; err != nil {
-			log.Printf("Failed to create OAuth user: %v", err)
+			logger.Error(r.Context(), "google_oauth_user_create_failed", err)
 			http.Error(w, "Authentication failed", http.StatusInternalServerError)
 			return
 		}
@@ -82,7 +82,7 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		dbUser.ProviderID = user.UserID
 		dbUser.AvatarURL = user.AvatarURL
 		if err := database.DB.Save(dbUser).Error; err != nil {
-			log.Printf("Failed to update OAuth user: %v", err)
+			logger.Error(r.Context(), "google_oauth_user_update_failed", err)
 			http.Error(w, "Authentication failed", http.StatusInternalServerError)
 			return
 		}

@@ -37,7 +37,7 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v interface{}) bool {
 // verifyCaptcha validates the CAPTCHA token from the request.
 // Returns true if valid, false if invalid (error response already sent).
 func verifyCaptcha(w http.ResponseWriter, r *http.Request, captchaToken string) bool {
-	if err := captcha.VerifyToken(captchaToken, getIP(r)); err != nil {
+	if err := captcha.VerifyToken(r.Context(), captchaToken, getIP(r)); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, "Captcha verification failed")
 		return false
 	}

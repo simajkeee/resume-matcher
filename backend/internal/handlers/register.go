@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"resume-matcher/internal/logger"
 )
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -28,16 +30,28 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.InfoContext(r.Context(), "register_attempt",
+		slog.String("email", req.Email),
+		slog.String("username", req.Username),
+	)
+
 	user, err := h.authService.Register(req.Email, req.Username, req.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrEmailInUse) {
+			logger.Error(r.Context(), "register_failed_email_in_use", err, slog.String("email", req.Email))
 			sendErrorResponse(w, http.StatusConflict, "Email already in use")
 			return
 		}
 
+		logger.Error(r.Context(), "register_failed_internal_error", err, slog.String("email", req.Email))
 		sendErrorResponse(w, http.StatusInternalServerError, "Error creating user")
 		return
 	}
+
+	slog.InfoContext(r.Context(), "register_success",
+		slog.String("user_id", user.ID.String()),
+		slog.String("email", user.Email),
+	)
 
 	response := models.RegisterResponse{
 		ID:       user.ID.String(),

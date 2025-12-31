@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"resume-matcher/internal/logger"
 	"resume-matcher/internal/middleware"
 )
 
@@ -31,6 +33,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.authService.VerifyEmail(token); err != nil {
+		logger.Error(r.Context(), "email_verification_failed", err)
 		if errors.Is(err, auth.ErrInvalidToken) {
 			sendErrorResponse(w, http.StatusBadRequest, "Invalid verification token")
 		} else if errors.Is(err, auth.ErrExpiredToken) {
@@ -41,6 +44,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.InfoContext(r.Context(), "email_verified_success")
 	sendSuccessResponse(w, map[string]string{"message": "Email verified successfully"}, http.StatusOK)
 }
 
@@ -53,6 +57,7 @@ func (h *AuthHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.authService.RefreshAccessToken(cookie.Value)
 	if err != nil {
+		logger.Error(r.Context(), "token_refresh_failed", err)
 		if errors.Is(err, auth.ErrInvalidToken) || errors.Is(err, auth.ErrExpiredToken) {
 			sendErrorResponse(w, http.StatusUnauthorized, "Invalid or expired refresh token")
 		} else {
@@ -78,20 +83,15 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	slog.InfoContext(r.Context(), "resend_verification_requested", slog.String("email", req.Email))
+
 	if err := h.authService.ResendVerification(req.Email); err != nil {
-		// For security, don't reveal if user exists or not, generally.
-		// But if it's "email already verified", maybe we should say?
-		// For now, let's just log it and say success to prevent enumeration,
-		// OR say "If account exists, email sent".
-		// But to match typical user friendly flows:
+		logger.Error(r.Context(), "resend_verification_failed", err, slog.String("email", req.Email))
+		// For security, do not reveal if user exists
 		if err.Error() == "email already verified" {
 			sendErrorResponse(w, http.StatusConflict, "Email already verified")
 			return
 		}
-		// Otherwise, assume success for security or return generic error
-		// Let's return success for now to avoid enumeration unless critical
-		// or if we want to be friendly for this project:
-		// Send success even if user not found (standard security practice)
 	}
 
 	sendSuccessResponse(w, map[string]string{"message": "Verification email sent if account exists"}, http.StatusOK)
@@ -113,13 +113,11 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.InfoContext(r.Context(), "forgot_password_requested", slog.String("email", req.Email))
+
 	if err := h.authService.ForgotPassword(req.Email); err != nil {
-		// Log error?
-		// Ensure standard response even on failure to prevent enumeration if desired
-		// For MVP, if it's "user not found", we might return success message anyway.
-		// If "failed to send email", maybe 500.
-		// Let's mimic ResendVerification behavior or standard security.
-		// Standard: Always 200 "If account exists..."
+		logger.Error(r.Context(), "forgot_password_failed", err, slog.String("email", req.Email))
+		// Continue to send success to prevent enumeration
 	}
 
 	sendSuccessResponse(w, map[string]string{"message": "If an account with that email exists, we have sent a password reset link."}, http.StatusOK)
@@ -137,6 +135,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.authService.ResetPassword(req.Token, req.Password); err != nil {
+		logger.Error(r.Context(), "reset_password_failed", err)
 		if errors.Is(err, auth.ErrInvalidToken) || errors.Is(err, auth.ErrExpiredToken) {
 			sendErrorResponse(w, http.StatusBadRequest, "Invalid or expired token")
 		} else {
@@ -145,5 +144,6 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slog.InfoContext(r.Context(), "reset_password_success")
 	sendSuccessResponse(w, map[string]string{"message": "Password updated successfully"}, http.StatusOK)
 }

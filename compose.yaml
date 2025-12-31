@@ -1,4 +1,15 @@
 services:
+  beyla:
+    image: grafana/beyla:latest
+    pid: "service:resume-matcher-app"
+    privileged: true
+    network_mode: "service:resume-matcher-app"
+    environment:
+      - BEYLA_OPEN_PORT=8080
+      - BEYLA_SERVICE_NAME=resume-matcher
+      - OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+    env_file: .env
+
   resume-matcher-app:
     build:
       context: ./backend
@@ -8,7 +19,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - GEMINI_API_KEY=${GEMINI_API_KEY} # Required from .env
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
       - POSTGRES_USER=resume_user
       - POSTGRES_PASSWORD=resume_password
       - POSTGRES_DB=resume_db
@@ -23,19 +34,15 @@ services:
       - RESEND_API_KEY=${RESEND_API_KEY}
       - MAILTRAP_API_KEY=${MAILTRAP_API_KEY}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
     networks:
       - resume-net
-    develop:
-      watch:
-        - action: rebuild
-          path: .
-          target: /app
+    depends_on:
+      - postgres
     deploy:
       resources:
         limits:
-          memory: 1G # Reserve 1GB for Go logic
-    depends_on:
-      - postgres
+          memory: 1G
 
   postgres:
     image: postgres:15-alpine
