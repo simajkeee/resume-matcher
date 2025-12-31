@@ -54,6 +54,9 @@ type AuthService struct {
 	jwtSecret              []byte
 }
 
+// MinJWTSecretLength is the minimum required length for JWT secret (32 bytes = 256 bits)
+const MinJWTSecretLength = 32
+
 // NewAuthService creates a new authentication service
 func NewAuthService(
 	userRepo models.UserRepository,
@@ -62,13 +65,19 @@ func NewAuthService(
 	verificationService verification.Service,
 	mailService mail.Service,
 ) Service {
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if len(jwtSecret) < MinJWTSecretLength {
+		log.Fatalf("FATAL: JWT_SECRET must be at least %d characters long (current: %d). "+
+			"Generate a secure secret with: openssl rand -base64 32", MinJWTSecretLength, len(jwtSecret))
+	}
+
 	return &AuthService{
 		userRepo:               userRepo,
 		refreshTokenRepo:       refreshTokenRepo,
 		passwordResetTokenRepo: passwordResetTokenRepo,
 		verificationService:    verificationService,
 		mailService:            mailService,
-		jwtSecret:              []byte(os.Getenv("JWT_SECRET")),
+		jwtSecret:              []byte(jwtSecret),
 	}
 }
 
@@ -135,6 +144,9 @@ func (s *AuthService) LoginWithRefreshNoProvider(email, password string) (access
 	// Get the user from the database
 	user, err := s.userRepo.GetVerifiedUserByEmailNoProvider(email)
 	if err != nil {
+		// Perform dummy password check to prevent timing attacks
+		// This makes response time consistent whether user exists or not
+		DummyPasswordCheck(password)
 		return "", "", ErrInvalidCredentials
 	}
 
@@ -189,7 +201,7 @@ func (s *AuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken strin
 		Expires:  expiresAt,
 		HttpOnly: true,
 		Secure:   os.Getenv("APP_ENV") == "prod",
-		SameSite: http.SameSiteLaxMode,
+		SameSite: http.SameSiteStrictMode, // Strict for better CSRF protection
 	})
 }
 
@@ -201,7 +213,7 @@ func (s *AuthService) SetAccessCookie(w http.ResponseWriter, accessToken string,
 		Expires:  expiresAt,
 		HttpOnly: false, // Frontend needs to read this for API calls
 		Secure:   os.Getenv("APP_ENV") == "prod",
-		SameSite: http.SameSiteLaxMode,
+		SameSite: http.SameSiteStrictMode, // Strict for better CSRF protection
 	})
 }
 
@@ -225,6 +237,11 @@ func (s *AuthService) RefreshAccessToken(refreshTokenString string) (string, err
 	user, err := s.userRepo.GetUserByID(token.UserID)
 	if err != nil {
 		return "", err
+	}
+
+	// Verify user is still in good standing
+	if !user.IsVerified {
+		return "", ErrInvalidToken
 	}
 
 	// Generate a new access token

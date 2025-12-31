@@ -127,5 +127,7 @@ func main() {
 		port = "8080"
 	}
 	log.Printf("Server starting on port %s", port)
-	log.Fatal(http.ListenAndServe(":"+port, middleware.CORS(r)))
+	// Apply CORS first, then CSRF protection
+	handler := middleware.CORS(middleware.CSRFProtection(r))
+	log.Fatal(http.ListenAndServe(":"+port, handler))
 }

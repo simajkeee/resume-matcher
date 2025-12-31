@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"resume-matcher/internal/handlers/models"
 	internalModels "resume-matcher/internal/models"
 	"testing"
@@ -14,6 +15,9 @@ import (
 )
 
 func TestAuthHandler_Register_Success(t *testing.T) {
+	os.Setenv("CAPTCHA_SKIP_VERIFY", "true")
+	defer os.Unsetenv("CAPTCHA_SKIP_VERIFY")
+
 	// Setup
 	mockAuthService := new(MockAuthService)
 	handler := NewAuthHandler(mockAuthService)
@@ -27,6 +31,7 @@ func TestAuthHandler_Register_Success(t *testing.T) {
 		Username:        expectedUsername,
 		Password:        "Test-Password-123!",
 		ConfirmPassword: "Test-Password-123!",
+		CaptchaToken:    "test-token",
 	}
 
 	body, _ := json.Marshal(registerRequest)

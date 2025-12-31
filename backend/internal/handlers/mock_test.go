@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"net/http"
 	internalModels "resume-matcher/internal/models"
 	"time"
 
@@ -21,8 +22,13 @@ func (m *MockAuthService) Register(email, username, password string) (*internalM
 	return args.Get(0).(*internalModels.User), args.Error(1)
 }
 
-func (m *MockAuthService) LoginWithRefresh(email, password string, refreshTokenTTL time.Duration) (string, string, error) {
-	args := m.Called(email, password, refreshTokenTTL)
+func (m *MockAuthService) LoginWithRefreshNoProvider(email, password string) (string, string, error) {
+	args := m.Called(email, password)
+	return args.String(0), args.String(1), args.Error(2)
+}
+
+func (m *MockAuthService) LoginWithRefreshProvider(email, password, provider string) (string, string, error) {
+	args := m.Called(email, password, provider)
 	return args.String(0), args.String(1), args.Error(2)
 }
 
@@ -70,4 +76,27 @@ func (m *MockAuthService) ForgotPassword(email string) error {
 func (m *MockAuthService) ResetPassword(token, newPassword string) error {
 	args := m.Called(token, newPassword)
 	return args.Error(0)
+}
+
+func (m *MockAuthService) GetJWTSecret() []byte {
+	args := m.Called()
+	return args.Get(0).([]byte)
+}
+
+func (m *MockAuthService) SetRefreshCookie(w http.ResponseWriter, refreshToken string, expiresAt time.Time) {
+	m.Called(w, refreshToken, expiresAt)
+}
+
+func (m *MockAuthService) SetAccessCookie(w http.ResponseWriter, accessToken string, expiresAt time.Time) {
+	m.Called(w, accessToken, expiresAt)
+}
+
+func (m *MockAuthService) GetAccessTokenTTL() time.Duration {
+	args := m.Called()
+	return args.Get(0).(time.Duration)
+}
+
+func (m *MockAuthService) GetRefreshTokenTTL() time.Duration {
+	args := m.Called()
+	return args.Get(0).(time.Duration)
 }

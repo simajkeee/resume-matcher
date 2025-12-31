@@ -1,11 +1,19 @@
 package models
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"resume-matcher/internal/database"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// HashToken creates a SHA-256 hash of a token for secure storage
+func HashToken(token string) string {
+	hash := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(hash[:])
+}
 
 // PasswordResetToken represents a token used for password reset
 type PasswordResetToken struct {
@@ -33,11 +41,12 @@ func NewPasswordResetTokenRepository() PasswordResetTokenRepository {
 }
 
 // CreateToken creates a new password reset token in the database
+// The token is hashed before storage for security
 func (r *DBPasswordResetTokenRepository) CreateToken(userID uuid.UUID, token string, ttl time.Duration) (*PasswordResetToken, error) {
 	vt := &PasswordResetToken{
 		ID:        uuid.New(),
 		UserID:    userID,
-		Token:     token,
+		Token:     HashToken(token), // Store hash, not plaintext
 		ExpiresAt: time.Now().Add(ttl),
 		CreatedAt: time.Now(),
 	}
@@ -50,17 +59,19 @@ func (r *DBPasswordResetTokenRepository) CreateToken(userID uuid.UUID, token str
 }
 
 // GetToken retrieves a password reset token by its string value
+// The token is hashed before lookup since we store hashes
 func (r *DBPasswordResetTokenRepository) GetToken(token string) (*PasswordResetToken, error) {
 	var vt PasswordResetToken
-	if err := database.DB.First(&vt, "token = ?", token).Error; err != nil {
+	if err := database.DB.First(&vt, "token = ?", HashToken(token)).Error; err != nil {
 		return nil, err
 	}
 	return &vt, nil
 }
 
 // DeleteToken removes a password reset token from the database
+// The token is hashed before lookup since we store hashes
 func (r *DBPasswordResetTokenRepository) DeleteToken(token string) error {
-	return database.DB.Where("token = ?", token).Delete(&PasswordResetToken{}).Error
+	return database.DB.Where("token = ?", HashToken(token)).Delete(&PasswordResetToken{}).Error
 }
 
 // DeleteAllTokensForUser removes all password reset tokens for a specific user

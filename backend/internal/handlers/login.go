@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
@@ -39,15 +40,35 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Check if account is locked out
+	if h.loginLockout.IsLocked(req.Email) {
+		sendErrorResponse(w, http.StatusTooManyRequests, "Account temporarily locked due to too many failed attempts. Please try again later.")
+		return
+	}
+
 	accessToken, refreshToken, err := h.authService.LoginWithRefreshNoProvider(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidCredentials) {
-			sendErrorResponse(w, http.StatusUnauthorized, "Invalid credentials")
+			// Record failed attempt
+			locked := h.loginLockout.RecordFailure(req.Email)
+			if locked {
+				sendErrorResponse(w, http.StatusTooManyRequests, "Account temporarily locked due to too many failed attempts. Please try again later.")
+			} else {
+				remaining := h.loginLockout.GetRemainingAttempts(req.Email)
+				if remaining <= 2 {
+					sendErrorResponse(w, http.StatusUnauthorized, fmt.Sprintf("Invalid credentials. Warning: %d attempts remaining before lockout.", remaining))
+				} else {
+					sendErrorResponse(w, http.StatusUnauthorized, "Invalid credentials")
+				}
+			}
 		} else {
 			sendErrorResponse(w, http.StatusInternalServerError, "Internal server error")
 		}
 		return
 	}
+
+	// Clear failed attempts on successful login
+	h.loginLockout.RecordSuccess(req.Email)
 
 	h.authService.SetRefreshCookie(
 		w,

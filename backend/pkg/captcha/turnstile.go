@@ -18,6 +18,11 @@ type TurnstileResponse struct {
 }
 
 func VerifyToken(token, ip string) error {
+	// Skip verification in test mode
+	if os.Getenv("CAPTCHA_SKIP_VERIFY") == "true" {
+		return nil
+	}
+
 	secretKey := os.Getenv("TURNSTILE_SECRET_KEY")
 	if secretKey == "" {
 		return fmt.Errorf("TURNSTILE_SECRET_KEY not set")

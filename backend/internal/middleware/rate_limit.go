@@ -2,7 +2,10 @@ package middleware
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -68,13 +71,36 @@ func (i *IPRateLimiter) cleanup() {
 	}
 }
 
+// getClientIP extracts the client IP address from the request.
+// Only trusts X-Forwarded-For header when TRUST_PROXY env var is set to "true".
+func getClientIP(r *http.Request) string {
+	if os.Getenv("TRUST_PROXY") == "true" {
+		if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+			ip := strings.TrimSpace(strings.Split(forwarded, ",")[0])
+			if net.ParseIP(ip) != nil {
+				return ip
+			}
+		}
+		if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
+			ip := strings.TrimSpace(realIP)
+			if net.ParseIP(ip) != nil {
+				return ip
+			}
+		}
+	}
+
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
 // RateLimitMiddleware is the middleware function to apply rate limiting
 func RateLimitMiddleware(limiter *IPRateLimiter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			ip := r.RemoteAddr
-			// Basic IP extraction logic, simplified
-			// For production behind proxies (like Nginx), you might check X-Forwarded-For
+			ip := getClientIP(r)
 
 			l := limiter.GetLimiter(ip)
 			if !l.Allow() {

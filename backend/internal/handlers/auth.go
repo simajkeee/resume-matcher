@@ -2,22 +2,25 @@ package handlers
 
 import (
 	"encoding/json"
-	"errors" // Added for fmt.Sprintf
+	"errors"
 	"net/http"
 	"resume-matcher/internal/auth"
 	"resume-matcher/internal/handlers/models"
+	"resume-matcher/internal/middleware"
 	"resume-matcher/pkg/captcha"
 )
 
 // AuthHandler contains HTTP handlers for authentication
 type AuthHandler struct {
-	authService auth.Service
+	authService  auth.Service
+	loginLockout *middleware.LoginLockout
 }
 
 // NewAuthHandler creates a new auth handler
 func NewAuthHandler(authService auth.Service) *AuthHandler {
 	return &AuthHandler{
-		authService: authService,
+		authService:  authService,
+		loginLockout: middleware.NewLoginLockout(),
 	}
 }
 

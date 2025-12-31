@@ -32,11 +32,12 @@ func NewVerificationTokenRepository() VerificationTokenRepository {
 }
 
 // CreateToken creates a new verification token in the database
+// The token is hashed before storage for security
 func (r *DBVerificationTokenRepository) CreateToken(userID uuid.UUID, token string, ttl time.Duration) (*VerificationToken, error) {
 	vt := &VerificationToken{
 		ID:        uuid.New(),
 		UserID:    userID,
-		Token:     token,
+		Token:     HashToken(token), // Store hash, not plaintext
 		ExpiresAt: time.Now().Add(ttl),
 		CreatedAt: time.Now(),
 	}
@@ -49,15 +50,17 @@ func (r *DBVerificationTokenRepository) CreateToken(userID uuid.UUID, token stri
 }
 
 // GetToken retrieves a verification token by its string value
+// The token is hashed before lookup since we store hashes
 func (r *DBVerificationTokenRepository) GetToken(token string) (*VerificationToken, error) {
 	var vt VerificationToken
-	if err := database.DB.First(&vt, "token = ?", token).Error; err != nil {
+	if err := database.DB.First(&vt, "token = ?", HashToken(token)).Error; err != nil {
 		return nil, err
 	}
 	return &vt, nil
 }
 
 // DeleteToken removes a verification token from the database
+// The token is hashed before lookup since we store hashes
 func (r *DBVerificationTokenRepository) DeleteToken(token string) error {
-	return database.DB.Where("token = ?", token).Delete(&VerificationToken{}).Error
+	return database.DB.Where("token = ?", HashToken(token)).Delete(&VerificationToken{}).Error
 }

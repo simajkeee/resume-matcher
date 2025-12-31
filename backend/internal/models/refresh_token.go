@@ -1,12 +1,23 @@
 package models
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"resume-matcher/internal/database"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+// generateSecureToken creates a cryptographically secure random token
+func generateSecureToken(length int) (string, error) {
+	bytes := make([]byte, length)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return base64.URLEncoding.EncodeToString(bytes), nil
+}
 
 // RefreshToken represents a refresh token in the system
 type RefreshToken struct {
@@ -23,6 +34,7 @@ type RefreshTokenRepository interface {
 	CreateRefreshToken(userID uuid.UUID, ttl time.Duration) (*RefreshToken, error)
 	GetRefreshToken(tokenString string) (*RefreshToken, error)
 	RevokeRefreshToken(tokenString string) error
+	RevokeAllUserTokens(userID uuid.UUID) error
 }
 
 // DBRefreshTokenRepository handles database operations for refresh tokens
@@ -35,13 +47,23 @@ func NewRefreshTokenRepository() RefreshTokenRepository {
 }
 
 // CreateRefreshToken creates a new refresh token for a user
+// Revokes all existing tokens for the user first (single session policy)
 func (r *DBRefreshTokenRepository) CreateRefreshToken(userID uuid.UUID, ttl time.Duration) (*RefreshToken, error) {
-	// Generate a unique token identifier
-	tokenID := uuid.New()
+	// Revoke all existing tokens for this user (enforce single session)
+	if err := r.RevokeAllUserTokens(userID); err != nil {
+		return nil, err
+	}
+
+	// Generate a cryptographically secure token (32 bytes = 256 bits)
+	secureToken, err := generateSecureToken(32)
+	if err != nil {
+		return nil, err
+	}
+
 	token := &RefreshToken{
-		ID:        tokenID,
+		ID:        uuid.New(),
 		UserID:    userID,
-		Token:     tokenID.String(),
+		Token:     secureToken,
 		ExpiresAt: time.Now().Add(ttl),
 		CreatedAt: time.Now(),
 		Revoked:   false,
@@ -72,4 +94,9 @@ func (r *DBRefreshTokenRepository) RevokeRefreshToken(tokenString string) error 
 	}
 
 	return nil
+}
+
+// RevokeAllUserTokens revokes all refresh tokens for a user
+func (r *DBRefreshTokenRepository) RevokeAllUserTokens(userID uuid.UUID) error {
+	return database.DB.Model(&RefreshToken{}).Where("user_id = ? AND revoked = false", userID).Update("revoked", true).Error
 }

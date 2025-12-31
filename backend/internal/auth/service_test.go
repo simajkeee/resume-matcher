@@ -13,9 +13,9 @@ import (
 )
 
 func TestAuthService_ValidateToken(t *testing.T) {
-	// Setup
-	secret := "test-secret"
-	wrongSecret := "wrong-secret"
+	// Setup - secrets must be at least 32 characters
+	secret := "test-secret-that-is-at-least-32-characters-long"
+	wrongSecret := "wrong-secret-that-is-at-least-32-characters"
 	ttl := time.Minute * 15
 
 	os.Setenv("JWT_SECRET", secret)
