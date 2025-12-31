@@ -15,7 +15,7 @@
         </p>
     </div>
 
-    <Form v-else v-slot="$form" :resolver="resolver" @submit="onFormSubmit" class="flex flex-col gap-4">
+    <Form v-else v-slot="$form" :resolver="resolver" @submit="onFormSubmit" class="flex flex-col gap-3">
     <div class="flex flex-col gap-1">
       <label class="text-sm font-medium text-gray-700">Full Name</label>
       <InputText name="name" type="text" placeholder="John Doe" class="w-full" />

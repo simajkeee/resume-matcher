@@ -31,10 +31,16 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		req.Resume = r.FormValue("resume")
 		req.JobDesc = r.FormValue("job_desc")
+		req.CaptchaToken = r.FormValue("captcha_token")
 	}
 
 	if req.Resume == "" || req.JobDesc == "" {
 		http.Error(w, "Missing resume or job description", http.StatusBadRequest)
+		return
+	}
+
+	// Verify CAPTCHA before processing
+	if !verifyCaptcha(w, r, req.CaptchaToken) {
 		return
 	}
 
@@ -80,10 +86,16 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 	} else {
 		req.Resume = r.FormValue("resume")
 		req.JobDesc = r.FormValue("job_desc")
+		req.CaptchaToken = r.FormValue("captcha_token")
 	}
 
 	if req.Resume == "" || req.JobDesc == "" {
 		http.Error(w, "Missing resume or job description", http.StatusBadRequest)
+		return
+	}
+
+	// Verify CAPTCHA before processing
+	if !verifyCaptcha(w, r, req.CaptchaToken) {
 		return
 	}
 

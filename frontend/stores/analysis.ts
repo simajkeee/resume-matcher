@@ -11,6 +11,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const optimizedResume = ref<string | null>(null)
     const currentResume = ref('')
     const currentJobDesc = ref('')
+    const currentCaptchaToken = ref('')
 
     const handleApiError = (err: any, defaultMsg: string) => {
         if (err.statusCode === 401 || err.response?.status === 401) {
@@ -22,13 +23,14 @@ export const useAnalysisStore = defineStore('analysis', () => {
         }
     }
 
-    const analyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
+    const analyze = async ({ resume, jobDesc, captchaToken }: { resume: string; jobDesc: string; captchaToken: string }) => {
         loading.value = true
         error.value = null
         results.value = null
         optimizedResume.value = null
         currentResume.value = resume
         currentJobDesc.value = jobDesc
+        currentCaptchaToken.value = captchaToken
 
         // Persist inputs
         localStorage.setItem('resume_text', resume)
@@ -37,7 +39,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
         try {
             const data: any = await apiFetch('/analyze', {
                 method: 'POST',
-                body: { resume, job_desc: jobDesc }
+                body: { resume, job_desc: jobDesc, captcha_token: captchaToken }
             })
             results.value = data
             // Save results to localStorage
@@ -54,7 +56,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
         try {
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
-                body: { resume: currentResume.value, job_desc: currentJobDesc.value }
+                body: { resume: currentResume.value, job_desc: currentJobDesc.value, captcha_token: currentCaptchaToken.value }
             })
             optimizedResume.value = data.optimized_resume
             // Save optimized state

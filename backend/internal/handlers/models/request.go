@@ -44,8 +44,9 @@ type RegisterRequest struct {
 }
 
 type ResumeJobRequest struct {
-	Resume  string `json:"resume" validate:"required"`
-	JobDesc string `json:"job_desc" validate:"required"`
+	Resume       string `json:"resume" validate:"required"`
+	JobDesc      string `json:"job_desc" validate:"required"`
+	CaptchaToken string `json:"captcha_token" validate:"required"`
 }
 
 // RefreshRequest represents the refresh token payload

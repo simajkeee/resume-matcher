@@ -15,11 +15,6 @@ onMounted(() => {
     if (window.turnstile) {
         renderWidget()
     } else {
-        // If script not loaded yet, wait or it might be loaded by nuxt.config if we added it there.
-        // But better to add it dynamically or assume it's there.
-        // Let's add the script dynamically if not present is a good robustness check, 
-        // but for now let's assume the user adds it to index.html or we do it.
-        // Actually, let's just create a script tag here to be safe and self-contained.
         const script = document.createElement('script')
         script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
         script.async = true
@@ -31,7 +26,7 @@ onMounted(() => {
 
 const renderWidget = () => {
     if (!window.turnstile) return
-    
+
     widgetId.value = window.turnstile.render('#turnstile-widget', {
         sitekey: props.siteKey,
         callback: (token: string) => {
@@ -39,6 +34,14 @@ const renderWidget = () => {
         },
     })
 }
+
+const reset = () => {
+    if (window.turnstile && widgetId.value) {
+        window.turnstile.reset(widgetId.value)
+    }
+}
+
+defineExpose({ reset })
 </script>
 
 <template>

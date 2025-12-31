@@ -23,6 +23,10 @@
       </div>
     </div>
 
+    <div v-if="captchaError" class="text-red-600 text-sm text-center">{{ captchaError }}</div>
+
+    <Turnstile ref="turnstileRef" :site-key="config.public.turnstileSiteKey" @verify="onCaptchaVerify" class="flex justify-center" />
+
     <div class="flex justify-center pt-4">
       <button
         type="submit"
@@ -43,6 +47,10 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import { useRuntimeConfig } from '#imports'
+import Turnstile from './Turnstile.vue'
+
+const config = useRuntimeConfig()
 
 const props = defineProps<{
   initialResume?: string
@@ -51,11 +59,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'analyze', payload: { resume: string; jobDesc: string }): void
+  (e: 'analyze', payload: { resume: string; jobDesc: string; captchaToken: string }): void
 }>()
 
 const resume = ref('')
 const jobDesc = ref('')
+const captchaToken = ref('')
+const captchaError = ref('')
+const turnstileRef = ref<InstanceType<typeof Turnstile> | null>(null)
 
 // Initialize from props or localStorage
 onMounted(() => {
@@ -67,7 +78,20 @@ onMounted(() => {
 watch(resume, (newVal) => localStorage.setItem('resume_text', newVal))
 watch(jobDesc, (newVal) => localStorage.setItem('job_desc_text', newVal))
 
+const onCaptchaVerify = (token: string) => {
+    captchaToken.value = token
+    captchaError.value = ''
+}
+
 const submitAnalysis = () => {
-    emit('analyze', { resume: resume.value, jobDesc: jobDesc.value })
+    if (!captchaToken.value) {
+        captchaError.value = 'Please complete the CAPTCHA check'
+        return
+    }
+    emit('analyze', { resume: resume.value, jobDesc: jobDesc.value, captchaToken: captchaToken.value })
+
+    // Reset captcha after submission (token can only be used once)
+    captchaToken.value = ''
+    turnstileRef.value?.reset()
 }
 </script>
