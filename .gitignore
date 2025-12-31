@@ -1,6 +1,8 @@
 .idea
 .vscode
 .env
+.env.local
+.env.*.local
 PLAN.md
 frontend/.output
 frontend/.nuxt

@@ -11,6 +11,7 @@ import (
 	"resume-matcher/internal/handlers"
 	"resume-matcher/internal/middleware"
 	"resume-matcher/internal/models"
+	"resume-matcher/internal/payment"
 	"resume-matcher/internal/services/mail"
 	"resume-matcher/internal/services/verification"
 
@@ -40,6 +41,7 @@ func main() {
 		&models.RefreshToken{},
 		&models.VerificationToken{},
 		&models.PasswordResetToken{},
+		&models.Payment{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto migrate: %v", err)
@@ -76,6 +78,10 @@ func main() {
 	userHandler := handlers.NewUserHandler(userRepo)
 	resumeHandler := handlers.NewResumeHandler(userRepo)
 
+	paymentRepo := models.NewPaymentRepository()
+	paymentService := payment.NewService(os.Getenv("NOWPAYMENTS_API_KEY"), os.Getenv("NOWPAYMENTS_IPN_SECRET"))
+	paymentHandler := handlers.NewPaymentHandler(paymentService, paymentRepo)
+
 	// Initialize router
 	r := mux.NewRouter()
 
@@ -95,6 +101,9 @@ func main() {
 	loginRateLimit := middleware.RateLimitMiddleware(loginLimiter)
 
 	// Public routes
+	// Webhooks - Specific handling, strictly rate limited but effectively public logic
+	r.Handle("/api/webhooks/nowpayments", generalRateLimit(http.HandlerFunc(paymentHandler.WebhookHandler))).Methods("POST")
+
 	authRouter := r.PathPrefix("/api/auth").Subrouter()
 
 	// Apply General Rate Limit by default or selectively?
@@ -126,6 +135,7 @@ func main() {
 
 	protected.HandleFunc("/analyze", resumeHandler.AnalyzeHandler).Methods("POST")
 	protected.HandleFunc("/optimize", resumeHandler.OptimizeHandler).Methods("POST")
+	protected.HandleFunc("/payment/create", paymentHandler.CreatePaymentHandler).Methods("POST")
 
 	port := os.Getenv("PORT")
 	if port == "" {

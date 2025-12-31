@@ -35,6 +35,7 @@ services:
       - MAILTRAP_API_KEY=${MAILTRAP_API_KEY}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY}
       - JWT_SECRET=${JWT_SECRET}
+      - HOST=${HOST}
     networks:
       - resume-net
     depends_on:
