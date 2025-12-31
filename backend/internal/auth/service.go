@@ -135,6 +135,9 @@ func (s *AuthService) LoginWithRefreshNoProvider(email, password string) (access
 func (s *AuthService) LoginWithRefreshProvider(email, password, provider string) (accessToken string, refreshToken string, err error) {
 	user, err := s.userRepo.GetUserByEmailAndProvider(email, provider)
 	if err != nil {
+		// Perform dummy password check to prevent timing attacks
+		// This makes response time consistent whether user exists or not
+		DummyPasswordCheck(password)
 		return "", "", ErrInvalidCredentials
 	}
 
@@ -173,14 +176,18 @@ func (s *AuthService) loginRefresh(user *models.User, password string) (accessTo
 }
 
 // setAuthCookie sets an authentication cookie with consistent security settings.
+// Secure flag is set when APP_ENV=prod OR SECURE_COOKIES=true for defense in depth
 func (s *AuthService) setAuthCookie(w http.ResponseWriter, name, value string, expiresAt time.Time, httpOnly bool) {
+	isProduction := os.Getenv("APP_ENV") == "prod" || os.Getenv("APP_ENV") == "production"
+	forceSecure := os.Getenv("SECURE_COOKIES") == "true"
+
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     "/",
 		Expires:  expiresAt,
 		HttpOnly: httpOnly,
-		Secure:   os.Getenv("APP_ENV") == "prod",
+		Secure:   isProduction || forceSecure,
 		SameSite: http.SameSiteStrictMode,
 	})
 }

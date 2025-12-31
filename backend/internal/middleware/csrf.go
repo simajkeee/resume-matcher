@@ -39,9 +39,12 @@ func CSRFProtection(next http.Handler) http.Handler {
 					http.Error(w, "CSRF validation failed: invalid referer", http.StatusForbidden)
 					return
 				}
+			} else {
+				// Both Origin and Referer are empty - reject for security
+				// This prevents CSRF attacks where headers can be stripped
+				http.Error(w, "CSRF validation failed: missing origin and referer headers", http.StatusForbidden)
+				return
 			}
-			// If both are empty, allow the request (could be same-origin or API client)
-			// The SameSite cookie attribute provides additional protection
 		}
 
 		next.ServeHTTP(w, r)

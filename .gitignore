@@ -2,5 +2,6 @@
 .vscode
 .env
 PLAN.md
+frontend/.output
 frontend/.nuxt
 frontend/node_modules

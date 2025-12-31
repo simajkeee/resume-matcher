@@ -105,7 +105,7 @@ func main() {
 	// Login -> Login Specific Limit
 	authRouter.Handle("/login", loginRateLimit(http.HandlerFunc(authHandler.Login))).Methods("POST")
 	authRouter.Handle("/refresh", generalRateLimit(http.HandlerFunc(authHandler.RefreshToken))).Methods("POST")
-	authRouter.Handle("/verify", generalRateLimit(http.HandlerFunc(authHandler.VerifyEmail))).Methods("GET")
+	authRouter.Handle("/verify", strictRateLimit(http.HandlerFunc(authHandler.VerifyEmail))).Methods("GET")
 	authRouter.Handle("/logout", generalRateLimit(http.HandlerFunc(authHandler.Logout))).Methods("POST")
 	// Register, Resend -> Strict
 	authRouter.Handle("/register", strictRateLimit(http.HandlerFunc(authHandler.Register))).Methods("POST")

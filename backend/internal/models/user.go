@@ -122,28 +122,42 @@ func (r *DBUserRepository) UpdateUserVerified(id uuid.UUID, verified bool) error
 
 // CheckAndIncrementAnalysisCount checks if the user has reached the daily limit and increments the count if not.
 // Returns true if allowed, false if limit reached.
+// Uses atomic database operations to prevent race conditions from concurrent requests.
 func (r *DBUserRepository) CheckAndIncrementAnalysisCount(id uuid.UUID) (bool, error) {
-	var user User
-	if err := database.DB.First(&user, "id = ?", id).Error; err != nil {
-		return false, err
-	}
-
 	now := time.Now()
-	// Reset count if last analysis was on a different day
-	if user.LastAnalysisDate == nil || user.LastAnalysisDate.Day() != now.Day() || user.LastAnalysisDate.Month() != now.Month() || user.LastAnalysisDate.Year() != now.Year() {
-		user.AnalysisCount = 0
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	// First, try to reset if it's a new day using atomic UPDATE with WHERE clause
+	// This atomically resets count to 1 if it's a new day
+	resetResult := database.DB.Model(&User{}).
+		Where("id = ? AND (last_analysis_date IS NULL OR last_analysis_date < ?)", id, today).
+		Updates(map[string]interface{}{
+			"analysis_count":     1,
+			"last_analysis_date": now,
+		})
+
+	if resetResult.Error != nil {
+		return false, resetResult.Error
 	}
 
-	if user.AnalysisCount >= 5 {
-		return false, nil
+	// If reset occurred (new day), allow the analysis
+	if resetResult.RowsAffected > 0 {
+		return true, nil
 	}
 
-	user.AnalysisCount++
-	user.LastAnalysisDate = &now
+	// Not a new day - try to atomically increment if under limit
+	// This prevents race conditions by using WHERE clause with condition
+	incrementResult := database.DB.Model(&User{}).
+		Where("id = ? AND analysis_count < 5", id).
+		Updates(map[string]interface{}{
+			"analysis_count":     database.DB.Raw("analysis_count + 1"),
+			"last_analysis_date": now,
+		})
 
-	if err := database.DB.Save(&user).Error; err != nil {
-		return false, err
+	if incrementResult.Error != nil {
+		return false, incrementResult.Error
 	}
 
-	return true, nil
+	// If no rows affected, limit was reached
+	return incrementResult.RowsAffected > 0, nil
 }

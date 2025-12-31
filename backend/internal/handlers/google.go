@@ -50,16 +50,28 @@ func (h *GoogleAuthHandler) GoogleAuthCallbackHandler(w http.ResponseWriter, r *
 		return
 	}
 
-	// create a user with email gogojojo1736@gmail.com with simple signup
-	// try to login with google email and check if it's failed
-
-	// Upsert User
+	// Check for existing OAuth user with this provider
 	dbUser, err := h.authService.GetUserByEmailAndProvider(user.Email, provider)
 	username := user.Name
 	if username == "" {
 		username = user.Email
 	}
 	if err != nil {
+		// No OAuth user found - check if a traditional (non-OAuth) account exists with this email
+		// This prevents account takeover via OAuth email collision
+		var existingUser models.User
+		if checkErr := database.DB.First(&existingUser, "email = ? AND (provider IS NULL OR provider = '')", user.Email).Error; checkErr == nil {
+			// A traditional account exists with this email - reject OAuth registration
+			logger.Error(r.Context(), "google_oauth_email_collision", nil)
+			frontendURL := os.Getenv("FRONTEND_URL")
+			if frontendURL == "" {
+				frontendURL = "http://localhost:3000"
+			}
+			redirectURL := fmt.Sprintf("%s/login?error=email_exists", frontendURL)
+			http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
+			return
+		}
+
 		// Create new user with OAuth placeholder (not a valid bcrypt hash)
 		dbUser = &models.User{
 			Username:     username,
