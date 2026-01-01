@@ -16,7 +16,7 @@
         :suggestion="analysisStore.results.suggestion"
         :optimizing="analysisStore.optimizing"
         :optimized-resume="analysisStore.optimizedResume"
-        @optimize="analysisStore.optimize"
+        @optimize="handleOptimize"
     />
   </div>
 </template>
@@ -29,6 +29,12 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const analysisStore = useAnalysisStore()
+
+const handleOptimize = async () => {
+    // Optimization is triggered within AnalysisResults component
+    // We just need to refresh user data (credits) here
+    await userStore.fetchUser()
+}
 
 // Helper to get cookie value
 function getCookie(name: string): string | null {

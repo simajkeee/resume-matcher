@@ -117,8 +117,12 @@ const isPaymentModalVisible = ref(false)
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)
 
+import { useAnalysisStore } from '@/stores/analysis'
+const analysisStore = useAnalysisStore()
+
 const handleOptimize = async () => {
     if (user.value && user.value.credits > 0) {
+        await analysisStore.optimize()
         emit('optimize')
     } else {
         isPaymentModalVisible.value = true
