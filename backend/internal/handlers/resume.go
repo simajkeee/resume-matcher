@@ -38,7 +38,6 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	} else {
 		req.Resume = r.FormValue("resume")
 		req.JobDesc = r.FormValue("job_desc")
-		req.CaptchaToken = r.FormValue("captcha_token")
 	}
 
 	if req.Resume == "" || req.JobDesc == "" {
@@ -78,7 +77,7 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) {
-	var req hModels.ResumeJobRequest
+	var req hModels.OptimizeRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -88,7 +87,6 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 	} else {
 		req.Resume = r.FormValue("resume")
 		req.JobDesc = r.FormValue("job_desc")
-		req.CaptchaToken = r.FormValue("captcha_token")
 	}
 
 	if req.Resume == "" || req.JobDesc == "" {
@@ -133,7 +131,7 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 		slog.String("operation_id", operationID),
 	)
 
-	optimizedResume, err := llm.GenerateOptimizedResume(req.Resume, req.JobDesc)
+	optimizedResume, err := llm.GenerateOptimizedResume(req.Resume, req.JobDesc, req.MissingKeywords)
 	if err != nil {
 		logger.Error(r.Context(), "resume_optimization_failed", err)
 

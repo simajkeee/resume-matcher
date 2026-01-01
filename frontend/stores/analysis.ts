@@ -48,9 +48,14 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const optimize = async () => {
         optimizing.value = true
         try {
+            const missingKeywords = results.value?.missing_keywords || []
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
-                body: { resume: currentResume.value, job_desc: currentJobDesc.value }
+                body: {
+                    resume: currentResume.value,
+                    job_desc: currentJobDesc.value,
+                    missing_keywords: missingKeywords,
+                }
             })
             optimizedResume.value = data.optimized_resume
             localStorage.setItem('optimized_resume_text', data.optimized_resume)
