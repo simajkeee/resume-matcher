@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -27,6 +28,34 @@ func NewResumeHandler(userRepo models.UserRepository, paymentRepo models.Payment
 	}
 }
 
+const (
+	maxResumeLength  = 50000
+	maxJobDescLength = 30000
+)
+
+func validateInputLengths(w http.ResponseWriter, r *http.Request, resume, jobDesc string) bool {
+	resumeLen := utf8.RuneCountInString(resume)
+	jobDescLen := utf8.RuneCountInString(jobDesc)
+
+	if resumeLen > maxResumeLength {
+		slog.WarnContext(r.Context(), "resume_exceeds_max_length",
+			slog.Int("length", resumeLen),
+			slog.Int("max_length", maxResumeLength),
+		)
+		http.Error(w, fmt.Sprintf("Resume exceeds maximum length of %d characters", maxResumeLength), http.StatusBadRequest)
+		return false
+	}
+	if jobDescLen > maxJobDescLength {
+		slog.WarnContext(r.Context(), "job_desc_exceeds_max_length",
+			slog.Int("length", jobDescLen),
+			slog.Int("max_length", maxJobDescLength),
+		)
+		http.Error(w, fmt.Sprintf("Job description exceeds maximum length of %d characters", maxJobDescLength), http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	var req hModels.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
@@ -42,6 +71,10 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 
 	if req.Resume == "" || req.JobDesc == "" {
 		http.Error(w, "Missing resume or job description", http.StatusBadRequest)
+		return
+	}
+
+	if !validateInputLengths(w, r, req.Resume, req.JobDesc) {
 		return
 	}
 
@@ -91,6 +124,10 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 
 	if req.Resume == "" || req.JobDesc == "" {
 		http.Error(w, "Missing resume or job description", http.StatusBadRequest)
+		return
+	}
+
+	if !validateInputLengths(w, r, req.Resume, req.JobDesc) {
 		return
 	}
 

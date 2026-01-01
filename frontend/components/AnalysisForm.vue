@@ -2,21 +2,33 @@
   <form @submit.prevent="submitAnalysis" class="space-y-6">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div>
-        <label for="resume" class="block text-sm font-semibold text-slate-700 mb-2">Your Resume</label>
+        <div class="flex justify-between items-center mb-2">
+          <label for="resume" class="block text-sm font-semibold text-slate-700">Your Resume</label>
+          <span class="text-xs" :class="resume.length > MAX_RESUME_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
+            {{ resume.length.toLocaleString() }} / {{ MAX_RESUME_LENGTH.toLocaleString() }}
+          </span>
+        </div>
         <textarea
           id="resume"
           v-model="resume"
           rows="12"
+          :maxlength="MAX_RESUME_LENGTH"
           class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
           placeholder="Paste your resume text here..."
         ></textarea>
       </div>
       <div>
-        <label for="job_desc" class="block text-sm font-semibold text-slate-700 mb-2">Job Description</label>
+        <div class="flex justify-between items-center mb-2">
+          <label for="job_desc" class="block text-sm font-semibold text-slate-700">Job Description</label>
+          <span class="text-xs" :class="jobDesc.length > MAX_JOB_DESC_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
+            {{ jobDesc.length.toLocaleString() }} / {{ MAX_JOB_DESC_LENGTH.toLocaleString() }}
+          </span>
+        </div>
         <textarea
           id="job_desc"
           v-model="jobDesc"
           rows="12"
+          :maxlength="MAX_JOB_DESC_LENGTH"
           class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
           placeholder="Paste the job description here..."
         ></textarea>
@@ -43,6 +55,9 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+
+const MAX_RESUME_LENGTH = 50000
+const MAX_JOB_DESC_LENGTH = 30000
 
 const props = defineProps<{
   loading: boolean

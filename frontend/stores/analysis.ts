@@ -13,7 +13,9 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const currentJobDesc = ref('')
 
     const handleApiError = (err: any, defaultMsg: string) => {
-        if (err.statusCode === 401 || err.response?.status === 401) {
+        if (err.statusCode === 400 || err.response?.status === 400) {
+            error.value = err.data || err.message || defaultMsg
+        } else if (err.statusCode === 401 || err.response?.status === 401) {
             error.value = "To continue analyzing your resume, please login."
         } else if (err.statusCode === 403 || err.response?.status === 403) {
             error.value = "You have reached your daily limit of 5 analyses."
