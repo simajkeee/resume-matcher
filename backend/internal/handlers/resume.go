@@ -46,11 +46,6 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verify CAPTCHA before processing
-	if !verifyCaptcha(w, r, req.CaptchaToken) {
-		return
-	}
-
 	slog.InfoContext(r.Context(), "resume_analysis_started")
 
 	// Check limit if user is authenticated
@@ -98,11 +93,6 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 
 	if req.Resume == "" || req.JobDesc == "" {
 		http.Error(w, "Missing resume or job description", http.StatusBadRequest)
-		return
-	}
-
-	// Verify CAPTCHA before processing
-	if !verifyCaptcha(w, r, req.CaptchaToken) {
 		return
 	}
 

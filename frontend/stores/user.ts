@@ -33,7 +33,6 @@ export const useUserStore = defineStore('user', () => {
     }
 
     const logout = async () => {
-        console.log('logged out')
         try {
             await $fetch(`${config.public.apiBase}/auth/logout`, {
                 method: 'POST',
@@ -51,6 +50,7 @@ export const useUserStore = defineStore('user', () => {
         if (process.client) {
             try {
                 await fetchAccessToken()
+                await fetchUser()
             } catch (e) {
                 logout()
             }
@@ -89,13 +89,22 @@ export const useUserStore = defineStore('user', () => {
 
     const fetchUser = async () => {
         try {
+            const token = localStorage.getItem('access_token')
+            if (!token) {
+                user.value = null
+                return
+            }
             const data = await $fetch(`${config.public.apiBase}/profile`, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
                 credentials: 'include'
             })
             user.value = data
         } catch (e) {
-            console.error("Failed to fetch user", e)
             user.value = null
+
+            throw e
         }
     }
 

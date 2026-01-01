@@ -161,6 +161,109 @@ func (s *Service) CreatePayment(ctx context.Context, amount float64, orderID str
 	return &paymentResponse, nil
 }
 
+// InvoiceRequest represents the create invoice parameters
+type InvoiceRequest struct {
+	PriceAmount      float64 `json:"price_amount"`
+	PriceCurrency    string  `json:"price_currency"`
+	PayCurrency      string  `json:"pay_currency,omitempty"`
+	OrderId          string  `json:"order_id"`
+	OrderDescription string  `json:"order_description,omitempty"`
+	IpnCallbackUrl   string  `json:"ipn_callback_url,omitempty"`
+	SuccessUrl       string  `json:"success_url,omitempty"`
+	CancelUrl        string  `json:"cancel_url,omitempty"`
+}
+
+// InvoiceResponse represents the response from create invoice
+type InvoiceResponse struct {
+	Id            string      `json:"id"`
+	TokenId       string      `json:"token_id"`
+	OrderId       string      `json:"order_id"`
+	PriceAmount   json.Number `json:"price_amount"`
+	PriceCurrency string      `json:"price_currency"`
+	PayCurrency   string      `json:"pay_currency"`
+	InvoiceUrl    string      `json:"invoice_url"`
+	CreatedAt     string      `json:"created_at"`
+	UpdatedAt     string      `json:"updated_at"`
+}
+
+// CreateInvoice generates a hosted payment page for USDT TRC-20
+func (s *Service) CreateInvoice(ctx context.Context, amount float64, orderID string) (*InvoiceResponse, error) {
+	ipnCallbackUrl := ""
+	successUrl := ""
+	cancelUrl := ""
+	host := os.Getenv("HOST")
+	frontendUrl := os.Getenv("FRONTEND_URL")
+
+	if host != "" {
+		if !strings.HasPrefix(host, "http") {
+			if strings.Contains(host, "localhost") {
+				host = "http://" + host
+			} else {
+				host = "https://" + host
+			}
+		}
+		ipnCallbackUrl = strings.TrimRight(host, "/") + "/api/webhooks/nowpayments"
+	}
+
+	if frontendUrl != "" {
+		successUrl = strings.TrimRight(frontendUrl, "/") + "/payment/success"
+		cancelUrl = strings.TrimRight(frontendUrl, "/") + "/payment/cancel"
+	}
+
+	reqBody := InvoiceRequest{
+		PriceAmount:    amount,
+		PriceCurrency:  "usd",
+		PayCurrency:    "usdttrc20",
+		OrderId:        orderID,
+		IpnCallbackUrl: ipnCallbackUrl,
+		SuccessUrl:     successUrl,
+		CancelUrl:      cancelUrl,
+	}
+
+	bodyBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/invoice", s.apiURL), bytes.NewBuffer(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("x-api-key", s.apiKey)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		logger.Error(ctx, "invoice_creation_failed", err, slog.String("order_id", orderID))
+		return nil, ErrPaymentProviderError
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		body, _ := io.ReadAll(resp.Body)
+		logger.Error(ctx, "invoice_creation_api_error",
+			errors.New("api error"),
+			slog.Int("status", resp.StatusCode),
+			slog.String("response", string(body)),
+			slog.String("order_id", orderID),
+		)
+		return nil, ErrPaymentProviderError
+	}
+
+	var invoiceResponse InvoiceResponse
+	if err := json.NewDecoder(resp.Body).Decode(&invoiceResponse); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	slog.InfoContext(ctx, "invoice_created",
+		slog.String("order_id", orderID),
+		slog.String("invoice_url", invoiceResponse.InvoiceUrl),
+	)
+
+	return &invoiceResponse, nil
+}
+
 // MinAmountResponse represents the response from min-amount API
 type MinAmountResponse struct {
 	CurrencyFrom   string  `json:"currency_from"`
@@ -306,37 +409,40 @@ func (s *Service) HandleIPN(w http.ResponseWriter, r *http.Request, updateStatus
 	w.WriteHeader(http.StatusOK)
 }
 
-// verifySignature sorts params and checks HMAC-SHA512
+// verifySignature verifies NOWPayments IPN signature using HMAC-SHA512
+// According to NOWPayments docs, the signature is computed on sorted JSON body
 func (s *Service) verifySignature(body []byte, signature string) bool {
 	var params map[string]interface{}
 	if err := json.Unmarshal(body, &params); err != nil {
 		return false
 	}
 
-	// Sort keys
-	keys := make([]string, 0, len(params))
-	for k := range params {
+	sortedJSON := sortedJSONString(params)
+
+	mac := hmac.New(sha512.New, []byte(s.ipnSecret))
+	mac.Write([]byte(sortedJSON))
+	expectedSig := hex.EncodeToString(mac.Sum(nil))
+
+	return hmac.Equal([]byte(strings.ToLower(expectedSig)), []byte(strings.ToLower(signature)))
+}
+
+// sortedJSONString creates a JSON string with keys sorted alphabetically
+func sortedJSONString(data map[string]interface{}) string {
+	keys := make([]string, 0, len(data))
+	for k := range data {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 
-	// Build string
-	var sb strings.Builder
+	result := "{"
 	for i, k := range keys {
 		if i > 0 {
-			sb.WriteString("&")
+			result += ","
 		}
-		val := params[k]
-		valStr := fmt.Sprintf("%v", val)
-		sb.WriteString(fmt.Sprintf("%s=%s", k, valStr))
+		valBytes, _ := json.Marshal(data[k])
+		result += fmt.Sprintf("\"%s\":%s", k, string(valBytes))
 	}
+	result += "}"
 
-	payload := sb.String()
-
-	// HMAC-SHA512
-	mac := hmac.New(sha512.New, []byte(s.ipnSecret))
-	mac.Write([]byte(payload))
-	expectedSig := hex.EncodeToString(mac.Sum(nil))
-
-	return hmac.Equal([]byte(expectedSig), []byte(signature))
+	return result
 }

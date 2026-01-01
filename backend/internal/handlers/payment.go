@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 
 	"resume-matcher/internal/middleware"
@@ -104,10 +105,10 @@ func (h *PaymentHandler) CreatePaymentHandler(w http.ResponseWriter, r *http.Req
 		slog.String("currency", currency),
 	)
 
-	// Call NOWPayments
-	resp, err := h.paymentService.CreatePayment(ctx, req.Amount, orderID)
+	// Call NOWPayments Invoice API
+	resp, err := h.paymentService.CreateInvoice(ctx, req.Amount, orderID)
 	if err != nil {
-		slog.ErrorContext(ctx, "payment_provider_failed",
+		slog.ErrorContext(ctx, "invoice_provider_failed",
 			slog.String("user_id", userID.String()),
 			slog.String("order_id", orderID),
 			slog.Any("error", err),
@@ -116,14 +117,14 @@ func (h *PaymentHandler) CreatePaymentHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	slog.InfoContext(ctx, "payment_provider_success",
+	slog.InfoContext(ctx, "invoice_provider_success",
 		slog.String("order_id", orderID),
-		slog.String("payment_id", resp.PaymentId),
-		slog.String("pay_address", resp.PayAddress),
+		slog.String("invoice_id", resp.Id),
+		slog.String("invoice_url", resp.InvoiceUrl),
 	)
 
 	// Save to DB
-	_, err = h.paymentRepo.CreatePayment(userID, orderID, req.Amount, currency, resp.PaymentId)
+	_, err = h.paymentRepo.CreatePayment(userID, orderID, req.Amount, currency, resp.Id)
 	if err != nil {
 		slog.ErrorContext(ctx, "payment_db_create_failed",
 			slog.String("user_id", userID.String()),
@@ -143,8 +144,8 @@ func (h *PaymentHandler) CreatePaymentHandler(w http.ResponseWriter, r *http.Req
 	)
 
 	sendSuccessResponse(w, map[string]string{
-		"pay_address": resp.PayAddress,
-		"payment_id":  resp.PaymentId,
+		"invoice_url": resp.InvoiceUrl,
+		"invoice_id":  resp.Id,
 		"order_id":    orderID,
 	}, http.StatusOK)
 }
@@ -240,7 +241,9 @@ func (h *PaymentHandler) WebhookHandler(w http.ResponseWriter, r *http.Request) 
 		)
 
 		// Verify payment amount matches expected (allow 1% tolerance for conversion)
-		if actuallyPaid < expectedAmount*0.99 {
+		// Skip this check in sandbox mode as test payments return 0 for actually_paid
+		isSandbox := os.Getenv("NOWPAYMENTS_SANDBOX") == "true"
+		if !isSandbox && actuallyPaid < expectedAmount*0.99 {
 			slog.ErrorContext(ctx, "payment_amount_mismatch",
 				slog.String("order_id", orderID),
 				slog.Float64("expected", expectedAmount),

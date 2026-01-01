@@ -23,6 +23,7 @@
     "@primevue/themes": "^4.5.4",
     "pinia": "^3.0.4",
     "primevue": "^4.5.4",
+    "vue-sonner": "^2.0.9",
     "zod": "^4.2.1"
   }
 }

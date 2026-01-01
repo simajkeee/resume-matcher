@@ -48,10 +48,21 @@
         </div>
 
         <div v-else class="bg-slate-50 rounded-xl p-6 border border-slate-200 animate-fade-in-up">
-            <h3 class="text-lg font-semibold text-slate-800 mb-4 flex items-center">
-                <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                Optimized Resume Version
-            </h3>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-slate-800 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    Optimized Resume Version
+                </h3>
+                <button
+                    @click="handleOptimize"
+                    :disabled="optimizing"
+                    class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-md text-indigo-600 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200 disabled:opacity-50"
+                >
+                    <svg v-if="!optimizing" class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    <svg v-else class="animate-spin w-4 h-4 mr-1" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                    {{ optimizing ? 'Regenerating...' : 'Regenerate' }}
+                </button>
+            </div>
             <div class="bg-white p-4 rounded-lg border border-slate-200 text-slate-700 whitespace-pre-wrap font-mono text-sm leading-relaxed">{{ optimizedResume }}</div>
         </div>
     </div>
@@ -64,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import PaymentModal from './PaymentModal.vue'
 
@@ -102,21 +113,11 @@ const scoreColorText = computed(() => {
     return 'border-red-600'
 })
 
-// Payment Integration
 const isPaymentModalVisible = ref(false)
 const userStore = useUserStore()
 const { user } = storeToRefs(userStore)
 
-// Ensure we have the latest credits info
-onMounted(() => {
-    userStore.fetchUser()
-})
-
 const handleOptimize = async () => {
-    if (!user.value) {
-        await userStore.fetchUser()
-    }
-
     if (user.value && user.value.credits > 0) {
         emit('optimize')
     } else {

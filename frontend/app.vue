@@ -1,11 +1,13 @@
 <template>
   <NuxtLayout>
     <NuxtPage />
+    <Toaster position="top-right" richColors />
   </NuxtLayout>
 </template>
 
 <script setup lang="ts">
 import { useHead, onMounted } from '#imports'
+import { Toaster } from 'vue-sonner'
 
 useHead({
   link: [

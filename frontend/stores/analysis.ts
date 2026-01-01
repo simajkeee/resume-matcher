@@ -11,7 +11,6 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const optimizedResume = ref<string | null>(null)
     const currentResume = ref('')
     const currentJobDesc = ref('')
-    const currentCaptchaToken = ref('')
 
     const handleApiError = (err: any, defaultMsg: string) => {
         if (err.statusCode === 401 || err.response?.status === 401) {
@@ -23,27 +22,21 @@ export const useAnalysisStore = defineStore('analysis', () => {
         }
     }
 
-    const analyze = async ({ resume, jobDesc, captchaToken }: { resume: string; jobDesc: string; captchaToken: string }) => {
+    const analyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
         loading.value = true
         error.value = null
-        // Do not clear results here so they persist if 403 happens
-        // results.value = null 
-        // optimizedResume.value = null
         currentResume.value = resume
         currentJobDesc.value = jobDesc
-        currentCaptchaToken.value = captchaToken
 
-        // Persist inputs
         localStorage.setItem('resume_text', resume)
         localStorage.setItem('job_desc_text', jobDesc)
 
         try {
             const data: any = await apiFetch('/analyze', {
                 method: 'POST',
-                body: { resume, job_desc: jobDesc, captcha_token: captchaToken }
+                body: { resume, job_desc: jobDesc }
             })
             results.value = data
-            // Save results to localStorage
             localStorage.setItem('analysis_results_data', JSON.stringify(data))
         } catch (err: any) {
             handleApiError(err, 'Analysis failed')
@@ -57,10 +50,9 @@ export const useAnalysisStore = defineStore('analysis', () => {
         try {
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
-                body: { resume: currentResume.value, job_desc: currentJobDesc.value, captcha_token: currentCaptchaToken.value }
+                body: { resume: currentResume.value, job_desc: currentJobDesc.value }
             })
             optimizedResume.value = data.optimized_resume
-            // Save optimized state
             localStorage.setItem('optimized_resume_text', data.optimized_resume)
         } catch (err: any) {
             handleApiError(err, 'Optimization failed')
@@ -70,26 +62,22 @@ export const useAnalysisStore = defineStore('analysis', () => {
     }
 
     const restoreState = () => {
-        // Restore results
         const savedResults = localStorage.getItem('analysis_results_data')
         if (savedResults) {
             results.value = JSON.parse(savedResults)
         }
 
-        // Restore optimized resume
         const savedOptimized = localStorage.getItem('optimized_resume_text')
         if (savedOptimized) {
             optimizedResume.value = savedOptimized
         }
 
         console.log(localStorage.getItem('resume_text'))
-        // Restore inputs
         currentResume.value = localStorage.getItem('resume_text') || ''
         currentJobDesc.value = localStorage.getItem('job_desc_text') || ''
     }
 
     return {
-        // State
         loading,
         optimizing,
         error,
@@ -97,8 +85,6 @@ export const useAnalysisStore = defineStore('analysis', () => {
         optimizedResume,
         currentResume,
         currentJobDesc,
-
-        // Actions
         analyze,
         optimize,
         restoreState

@@ -161,10 +161,10 @@ const startPayment = async () => {
             }
         })
 
-        if (data.pay_address) {
-             window.open(`https://nowpayments.io/payment/?paymentId=${data.payment_id}`, '_blank')
-             alert(`Please send $${tier.price} in USDT TRC-20 to:\n${data.pay_address}\n\nOrder ID: ${data.order_id}\n\nYou will receive ${tier.tokens} tokens after payment confirmation.`)
-             emit('close')
+        if (data.invoice_url) {
+            window.location.href = data.invoice_url
+        } else {
+            alert('Payment creation failed. Please try again.')
         }
 
     } catch (e) {
