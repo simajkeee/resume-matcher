@@ -42,6 +42,7 @@ func (h *UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		ID:       user.ID.String(),
 		Email:    user.Email,
 		Username: user.Username,
+		Credits:  user.Credits,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

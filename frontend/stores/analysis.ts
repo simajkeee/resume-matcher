@@ -26,8 +26,9 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const analyze = async ({ resume, jobDesc, captchaToken }: { resume: string; jobDesc: string; captchaToken: string }) => {
         loading.value = true
         error.value = null
-        results.value = null
-        optimizedResume.value = null
+        // Do not clear results here so they persist if 403 happens
+        // results.value = null 
+        // optimizedResume.value = null
         currentResume.value = resume
         currentJobDesc.value = jobDesc
         currentCaptchaToken.value = captchaToken

@@ -85,13 +85,29 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
+    const user = ref<any>(null)
+
+    const fetchUser = async () => {
+        try {
+            const data = await $fetch(`${config.public.apiBase}/profile`, {
+                credentials: 'include'
+            })
+            user.value = data
+        } catch (e) {
+            console.error("Failed to fetch user", e)
+            user.value = null
+        }
+    }
+
     return {
         isLoggedIn,
+        user,
         login,
         logout,
         fetchAccessToken,
         initAuth,
         signup,
-        resendVerification
+        resendVerification,
+        fetchUser
     }
 })

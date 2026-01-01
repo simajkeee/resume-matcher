@@ -17,8 +17,10 @@ useHead({
 })
 
 const { initAuth, fetchUser } = useUserStore()
+const { restoreState } = useAnalysisStore()
 
 onMounted(() => {
   initAuth()
+  restoreState()
 })
 </script>

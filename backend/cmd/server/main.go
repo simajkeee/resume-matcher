@@ -24,6 +24,9 @@ import (
 )
 
 func main() {
+	// Load .env.local first (if exists), then .env as fallback
+	// .env.local values take precedence over .env
+	_ = godotenv.Load(".env.local")
 	err := godotenv.Load()
 	if err != nil {
 		log.Println("No .env file found, relying on system environment variables")
@@ -42,6 +45,8 @@ func main() {
 		&models.VerificationToken{},
 		&models.PasswordResetToken{},
 		&models.Payment{},
+		&models.ProcessedWebhook{},
+		&models.CreditTransaction{},
 	)
 	if err != nil {
 		log.Fatalf("Failed to auto migrate: %v", err)
@@ -76,11 +81,11 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authService)
 	googleAuthHandler := handlers.NewGoogleAuthHandler(authService)
 	userHandler := handlers.NewUserHandler(userRepo)
-	resumeHandler := handlers.NewResumeHandler(userRepo)
 
 	paymentRepo := models.NewPaymentRepository()
 	paymentService := payment.NewService(os.Getenv("NOWPAYMENTS_API_KEY"), os.Getenv("NOWPAYMENTS_IPN_SECRET"))
-	paymentHandler := handlers.NewPaymentHandler(paymentService, paymentRepo)
+	paymentHandler := handlers.NewPaymentHandler(paymentService, paymentRepo, userRepo)
+	resumeHandler := handlers.NewResumeHandler(userRepo, paymentRepo)
 
 	// Initialize router
 	r := mux.NewRouter()
@@ -95,14 +100,18 @@ func main() {
 	strictLimiter := middleware.NewIPRateLimiter(rate.Every(30*time.Second), 3)
 	// Login: 5 reqs / 10 mins (1 req every 2 mins, burst 5)
 	loginLimiter := middleware.NewIPRateLimiter(rate.Every(2*time.Minute), 5)
+	// Payment: 1 req/min, burst 3 (prevent payment spam)
+	paymentLimiter := middleware.NewIPRateLimiter(rate.Every(1*time.Minute), 3)
 
 	generalRateLimit := middleware.RateLimitMiddleware(generalLimiter)
 	strictRateLimit := middleware.RateLimitMiddleware(strictLimiter)
 	loginRateLimit := middleware.RateLimitMiddleware(loginLimiter)
+	paymentRateLimit := middleware.RateLimitMiddleware(paymentLimiter)
 
 	// Public routes
 	// Webhooks - Specific handling, strictly rate limited but effectively public logic
 	r.Handle("/api/webhooks/nowpayments", generalRateLimit(http.HandlerFunc(paymentHandler.WebhookHandler))).Methods("POST")
+    r.Handle("/api/payment/min-amount", generalRateLimit(http.HandlerFunc(paymentHandler.GetMinAmountHandler)))
 
 	authRouter := r.PathPrefix("/api/auth").Subrouter()
 
@@ -135,14 +144,14 @@ func main() {
 
 	protected.HandleFunc("/analyze", resumeHandler.AnalyzeHandler).Methods("POST")
 	protected.HandleFunc("/optimize", resumeHandler.OptimizeHandler).Methods("POST")
-	protected.HandleFunc("/payment/create", paymentHandler.CreatePaymentHandler).Methods("POST")
+	protected.Handle("/payment/create", paymentRateLimit(http.HandlerFunc(paymentHandler.CreatePaymentHandler))).Methods("POST")
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
-	log.Printf("Server starting on port %s", port)
+	log.Printf("Server starting on localhost:%s", port)
 	// Apply CORS first, then CSRF protection
 	handler := middleware.CORS(middleware.CSRFProtection(r))
-	log.Fatal(http.ListenAndServe(":"+port, handler))
+	log.Fatal(http.ListenAndServe(":" + port, handler))
 }

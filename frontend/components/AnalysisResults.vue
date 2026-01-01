@@ -37,7 +37,7 @@
     <div id="optimization-container" class="mt-8">
         <div v-if="!optimizedResume" class="text-center">
              <button
-                @click="$emit('optimize')"
+                @click="handleOptimize"
                 :disabled="optimizing"
                 class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200 disabled:opacity-50"
             >
@@ -55,11 +55,18 @@
             <div class="bg-white p-4 rounded-lg border border-slate-200 text-slate-700 whitespace-pre-wrap font-mono text-sm leading-relaxed">{{ optimizedResume }}</div>
         </div>
     </div>
+
+    <PaymentModal 
+        :visible="isPaymentModalVisible" 
+        @close="isPaymentModalVisible = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
+import PaymentModal from './PaymentModal.vue'
 
 const props = defineProps<{
     score: number
@@ -94,4 +101,26 @@ const scoreColorText = computed(() => {
 
     return 'border-red-600'
 })
+
+// Payment Integration
+const isPaymentModalVisible = ref(false)
+const userStore = useUserStore()
+const { user } = storeToRefs(userStore)
+
+// Ensure we have the latest credits info
+onMounted(() => {
+    userStore.fetchUser()
+})
+
+const handleOptimize = async () => {
+    if (!user.value) {
+        await userStore.fetchUser()
+    }
+
+    if (user.value && user.value.credits > 0) {
+        emit('optimize')
+    } else {
+        isPaymentModalVisible.value = true
+    }
+}
 </script>

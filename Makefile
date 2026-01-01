@@ -1,10 +1,13 @@
-.PHONY: up debug down logs rebuild-backend rebuild-frontend help
+.PHONY: up debug sandbox down logs rebuild-backend rebuild-frontend help
 
 up:
 	docker compose up --build -d
 
 debug:
 	docker compose -f compose.yaml -f compose.debug.yaml up --build -d
+
+sandbox:
+	@set -a && . ./.env && . ./.env.local && set +a && docker compose up --build -d
 
 down:
 	docker compose down
@@ -20,7 +23,8 @@ rebuild-frontend:
 
 help:
 	@echo "Available commands:"
-	@echo "  make up               - Start all services (Normal mode)"
+	@echo "  make up               - Start all services (Normal mode, uses .env)"
+	@echo "  make sandbox          - Start all services (Sandbox mode, .env.local overrides .env)"
 	@echo "  make debug            - Start all services (Debug mode with Delve)"
 	@echo "  make down             - Stop all services"
 	@echo "  make logs             - View backend logs"

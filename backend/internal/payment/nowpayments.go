@@ -22,7 +22,8 @@ import (
 )
 
 const (
-	nowPaymentsAPIURL = "https://api.nowpayments.io/v1"
+	nowPaymentsProductionURL = "https://api.nowpayments.io/v1"
+	nowPaymentsSandboxURL    = "https://api-sandbox.nowpayments.io/v1"
 )
 
 var ErrPaymentProviderError = errors.New("payment provider error")
@@ -31,14 +32,23 @@ var ErrPaymentProviderError = errors.New("payment provider error")
 type Service struct {
 	apiKey    string
 	ipnSecret string
+	apiURL    string
 	client    *http.Client
 }
 
 // NewService creates a new NOWPayments service
+// Set NOWPAYMENTS_SANDBOX=true to use the sandbox environment
 func NewService(apiKey, ipnSecret string) *Service {
+	apiURL := nowPaymentsProductionURL
+	if os.Getenv("NOWPAYMENTS_SANDBOX") == "true" {
+		apiURL = nowPaymentsSandboxURL
+		slog.Info("nowpayments_using_sandbox", slog.String("api_url", apiURL))
+	}
+
 	return &Service{
 		apiKey:    apiKey,
 		ipnSecret: ipnSecret,
+		apiURL:    apiURL,
 		client: &http.Client{
 			Timeout: 30 * time.Second,
 			Transport: &http.Transport{
@@ -85,8 +95,8 @@ type PaymentResponse struct {
 	Expiration       string  `json:"expiration"`
 }
 
-// CreatePayment generates a payment link/invoice
-func (s *Service) CreatePayment(ctx context.Context, amount float64, currency, orderID string) (*PaymentResponse, error) {
+// CreatePayment generates a payment link/invoice for USDT TRC-20
+func (s *Service) CreatePayment(ctx context.Context, amount float64, orderID string) (*PaymentResponse, error) {
 	ipnCallbackUrl := ""
 	host := os.Getenv("HOST")
 	if host != "" {
@@ -102,7 +112,7 @@ func (s *Service) CreatePayment(ctx context.Context, amount float64, currency, o
 
 	reqBody := PaymentRequest{
 		PriceAmount:    amount,
-		PriceCurrency:  currency,
+		PriceCurrency:  "usd",
 		PayCurrency:    "usdttrc20",
 		OrderId:        orderID,
 		IpnCallbackUrl: ipnCallbackUrl,
@@ -113,7 +123,7 @@ func (s *Service) CreatePayment(ctx context.Context, amount float64, currency, o
 		return nil, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/payment", nowPaymentsAPIURL), bytes.NewBuffer(bodyBytes))
+	req, err := http.NewRequestWithContext(ctx, "POST", fmt.Sprintf("%s/payment", s.apiURL), bytes.NewBuffer(bodyBytes))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -128,7 +138,7 @@ func (s *Service) CreatePayment(ctx context.Context, amount float64, currency, o
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		body, _ := io.ReadAll(resp.Body)
 		logger.Error(ctx, "payment_creation_api_error",
 			errors.New("api error"),
@@ -151,6 +161,56 @@ func (s *Service) CreatePayment(ctx context.Context, amount float64, currency, o
 	return &paymentResponse, nil
 }
 
+// MinAmountResponse represents the response from min-amount API
+type MinAmountResponse struct {
+	CurrencyFrom   string  `json:"currency_from"`
+	CurrencyTo     string  `json:"currency_to"`
+	MinAmount      float64 `json:"min_amount"`
+	FiatEquivalent float64 `json:"fiat_equivalent,omitempty"`
+}
+
+// GetMinAmount retrieves the minimum payment amount for a currency pair
+func (s *Service) GetMinAmount(ctx context.Context, currencyFrom, currencyTo string) (*MinAmountResponse, error) {
+	url := fmt.Sprintf("%s/min-amount?currency_from=%s&currency_to=%s", s.apiURL, currencyFrom, currencyTo)
+
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	req.Header.Set("x-api-key", s.apiKey)
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		logger.Error(ctx, "min_amount_request_failed", err)
+		return nil, ErrPaymentProviderError
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		logger.Error(ctx, "min_amount_api_error",
+			errors.New("api error"),
+			slog.Int("status", resp.StatusCode),
+			slog.String("response", string(body)),
+		)
+		return nil, ErrPaymentProviderError
+	}
+
+	var minAmountResp MinAmountResponse
+	if err := json.NewDecoder(resp.Body).Decode(&minAmountResp); err != nil {
+		return nil, fmt.Errorf("failed to decode response: %w", err)
+	}
+
+	slog.InfoContext(ctx, "min_amount_fetched",
+		slog.String("currency_from", currencyFrom),
+		slog.String("currency_to", currencyTo),
+		slog.Float64("min_amount", minAmountResp.MinAmount),
+	)
+
+	return &minAmountResp, nil
+}
+
 // IPNRequest represents the incoming webhook data
 type IPNRequest struct {
 	PaymentId      interface{} `json:"payment_id"`
@@ -167,8 +227,8 @@ type IPNRequest struct {
 }
 
 // HandleIPN handles the Instant Payment Notification
-// updateStatus callback receives: ctx, orderID, status, actuallyPaid, expectedAmount
-func (s *Service) HandleIPN(w http.ResponseWriter, r *http.Request, updateStatus func(context.Context, string, string, float64, float64) error) {
+// updateStatus callback receives: ctx, orderID, status, actuallyPaid, expectedAmount, signature
+func (s *Service) HandleIPN(w http.ResponseWriter, r *http.Request, updateStatus func(context.Context, string, string, float64, float64, string) error) {
 	ctx := r.Context()
 
 	// 1. Read Body
@@ -229,7 +289,7 @@ func (s *Service) HandleIPN(w http.ResponseWriter, r *http.Request, updateStatus
 
 	// 5. Update status with amount verification
 	if updateStatus != nil {
-		err = updateStatus(ctx, orderID, paymentStatus, actuallyPaid, expectedAmount)
+		err = updateStatus(ctx, orderID, paymentStatus, actuallyPaid, expectedAmount, signature)
 		if err != nil {
 			logger.Error(ctx, "status_update_failed", err, slog.String("order_id", orderID))
 			http.Error(w, "Internal error", http.StatusInternalServerError)
