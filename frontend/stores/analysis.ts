@@ -1,32 +1,46 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { toast } from 'vue-sonner'
 
 export const useAnalysisStore = defineStore('analysis', () => {
     const { apiFetch } = useApi()
 
     const loading = ref(false)
     const optimizing = ref(false)
-    const error = ref<string | null>(null)
     const results = ref<any>(null)
     const optimizedResume = ref<string | null>(null)
     const currentResume = ref('')
     const currentJobDesc = ref('')
+    const showPaymentModal = ref(false)
 
     const handleApiError = (err: any, defaultMsg: string) => {
-        if (err.statusCode === 400 || err.response?.status === 400) {
-            error.value = err.data || err.message || defaultMsg
-        } else if (err.statusCode === 401 || err.response?.status === 401) {
-            error.value = "To continue analyzing your resume, please login."
-        } else if (err.statusCode === 403 || err.response?.status === 403) {
-            error.value = "You have reached your daily limit of 5 analyses."
+        const statusCode = err.statusCode || err.response?.status
+        const backendMessage = typeof err.data === 'string' ? err.data.trim() : null
+
+        let errorMessage: string
+
+        if (statusCode === 400) {
+            errorMessage = backendMessage || err.message || defaultMsg
+        } else if (statusCode === 401) {
+            errorMessage = "To continue analyzing your resume, please login."
+        } else if (statusCode === 402) {
+            errorMessage = "You've run out of credits. Purchase tokens to continue analyzing and optimizing your resume."
+            showPaymentModal.value = true
+        } else if (statusCode === 403) {
+            errorMessage = "You have reached your daily limit of 5 analyses."
+        } else if (statusCode === 429) {
+            errorMessage = backendMessage || "Too many requests. Please wait a moment before trying again."
+        } else if (statusCode === 500) {
+            errorMessage = "Service temporarily unavailable. Please try again later."
         } else {
-            error.value = defaultMsg + (err.message ? ': ' + err.message : '')
+            errorMessage = backendMessage || defaultMsg
         }
+
+        toast.error(errorMessage)
     }
 
     const analyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
         loading.value = true
-        error.value = null
         currentResume.value = resume
         currentJobDesc.value = jobDesc
 
@@ -87,11 +101,11 @@ export const useAnalysisStore = defineStore('analysis', () => {
     return {
         loading,
         optimizing,
-        error,
         results,
         optimizedResume,
         currentResume,
         currentJobDesc,
+        showPaymentModal,
         analyze,
         optimize,
         restoreState

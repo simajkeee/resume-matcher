@@ -40,8 +40,6 @@
           <Message v-if="$form.confirmPassword?.invalid" severity="error" size="small" variant="simple">{{ $form.confirmPassword.error.message }}</Message>
         </div>
 
-        <Message v-if="globalError" severity="error" size="small" variant="simple">{{ globalError }}</Message>
-
         <Button type="submit" label="Reset Password" :loading="loading" class="w-full" />
       </Form>
     </div>
@@ -55,6 +53,7 @@ import { Form } from '@primevue/forms';
 import { zodResolver } from '@primevue/forms/resolvers/zod';
 import { z } from 'zod';
 import { useRuntimeConfig, useFetch, definePageMeta } from '#imports'
+import { toast } from 'vue-sonner'
 
 const router = useRouter()
 const route = useRoute()
@@ -65,12 +64,11 @@ definePageMeta({
 })
 
 const token = route.query.token as string
-const globalError = ref('')
 const loading = ref(false)
 const success = ref(false)
 
 if (!token) {
-    globalError.value = "Missing reset token. Please check your email link."
+    toast.error("Missing reset token. Please check your email link.")
 }
 
 const resolver = zodResolver(
@@ -88,16 +86,15 @@ import { passwordSchema, getPasswordCriteria } from '@/utils/validation'
 
 const onFormSubmit = async ({ valid, values }: any) => {
     if (!token) {
-        globalError.value = "Invalid token"
+        toast.error("Invalid token")
         return
     }
 
     if (valid) {
         loading.value = true
-        globalError.value = ''
-        
+
         try {
-            const { error } = await useFetch('/auth/change-password', {
+            const { error: fetchError } = await useFetch('/auth/change-password', {
                 baseURL: config.public.apiBase,
                 method: 'POST',
                 body: {
@@ -106,16 +103,17 @@ const onFormSubmit = async ({ valid, values }: any) => {
                 }
             })
 
-            if (error.value) {
-                globalError.value = error.value.data?.message || 'Failed to reset password'
+            if (fetchError.value) {
+                toast.error(fetchError.value.data?.message || 'Failed to reset password')
             } else {
                 success.value = true
+                toast.success('Password reset successfully!')
                 setTimeout(() => {
                     router.push('/?login=true')
                 }, 3000)
             }
         } catch (e) {
-            globalError.value = "An unexpected error occurred"
+            toast.error("An unexpected error occurred")
         } finally {
             loading.value = false
         }

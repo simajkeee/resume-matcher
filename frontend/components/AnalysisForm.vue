@@ -59,8 +59,14 @@ import { ref, onMounted, watch } from 'vue'
 const MAX_RESUME_LENGTH = 50000
 const MAX_JOB_DESC_LENGTH = 30000
 
+import { useAnalysisStore } from '@/stores/analysis'
+
+const analysisStore = useAnalysisStore()
+
 const props = defineProps<{
-  loading: boolean
+  // loading removed as we use store state directly or handled internally if needed, 
+  // but kept compatible if parent passes it, though we will ignore it for store loading
+  loading?: boolean 
 }>()
 
 const emit = defineEmits<{
@@ -78,7 +84,8 @@ onMounted(() => {
 watch(resume, (newVal) => localStorage.setItem('resume_text', newVal))
 watch(jobDesc, (newVal) => localStorage.setItem('job_desc_text', newVal))
 
-const submitAnalysis = () => {
+const submitAnalysis = async () => {
+    await analysisStore.analyze({ resume: resume.value, jobDesc: jobDesc.value })
     emit('analyze', { resume: resume.value, jobDesc: jobDesc.value })
 }
 </script>

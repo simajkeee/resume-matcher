@@ -37,12 +37,26 @@ func (h *UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Reset daily credits if needed before returning user data
+	if err := h.userRepo.ResetDailyCreditsIfNeeded(userID); err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	// Refresh user data after potential reset
+	user, err = h.userRepo.GetUserByID(userID)
+	if err != nil {
+		http.Error(w, "User not found", http.StatusNotFound)
+		return
+	}
+
 	// Return user profile (excluding sensitive data)
 	response := apiModels.UserResponse{
-		ID:       user.ID.String(),
-		Email:    user.Email,
-		Username: user.Username,
-		Credits:  user.Credits,
+		ID:           user.ID.String(),
+		Email:        user.Email,
+		Username:     user.Username,
+		Credits:      user.Credits,
+		DailyCredits: user.DailyCredits,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

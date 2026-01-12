@@ -30,6 +30,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useRuntimeConfig, definePageMeta } from '#imports'
+import { toast } from 'vue-sonner'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,6 +48,7 @@ onMounted(async () => {
 
   if (!token) {
     error.value = 'Missing verification token.'
+    toast.error('Missing verification token.')
     loading.value = false
     return
   }
@@ -65,8 +67,8 @@ onMounted(async () => {
     }
 
     loading.value = false
-    
-    // Redirect after a short delay
+    toast.success('Email verified successfully!')
+
     setTimeout(() => {
       router.push('/?login=true')
     }, 3000)
@@ -74,6 +76,7 @@ onMounted(async () => {
   } catch (err: any) {
     console.error(err)
     error.value = err.message || 'An error occurred during verification.'
+    toast.error(error.value)
     loading.value = false
   }
 })

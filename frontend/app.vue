@@ -1,7 +1,11 @@
 <template>
   <NuxtLayout>
     <NuxtPage />
-    <Toaster position="top-right" richColors />
+    <Toaster position="top-right"
+             :richColors="true"
+             :duration="5000"
+             :closeButton="true"
+             closeButtonPosition="top-right" />
   </NuxtLayout>
 </template>
 

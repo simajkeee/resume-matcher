@@ -2,12 +2,8 @@
   <div>
     <AnalysisForm
         :loading="analysisStore.loading"
-        @analyze="analysisStore.analyze"
+        @analyze="handleAnalyze"
     />
-
-    <div v-if="analysisStore.error" class="mt-8 p-4 rounded-lg bg-red-50 text-red-700 border border-red-200 text-center">
-        {{ analysisStore.error }}
-    </div>
 
     <AnalysisResults
         v-if="userStore.isLoggedIn && analysisStore.results"
@@ -17,6 +13,11 @@
         :optimizing="analysisStore.optimizing"
         :optimized-resume="analysisStore.optimizedResume"
         @optimize="handleOptimize"
+    />
+
+    <PaymentModal
+        :visible="analysisStore.showPaymentModal"
+        @close="analysisStore.showPaymentModal = false"
     />
   </div>
 </template>
@@ -33,6 +34,11 @@ const analysisStore = useAnalysisStore()
 const handleOptimize = async () => {
     // Optimization is triggered within AnalysisResults component
     // We just need to refresh user data (credits) here
+    await userStore.fetchUser()
+}
+
+const handleAnalyze = async (payload: { resume: string; jobDesc: string }) => {
+    // Analysis is now triggered within AnalysisForm component
     await userStore.fetchUser()
 }
 

@@ -14,8 +14,6 @@
       </div>
     </div>
     
-    <Message v-if="globalError" severity="error" size="small" variant="simple">{{ globalError }}</Message>
-
     <FormDivider />
     <GoogleAuthButton />
     
@@ -30,6 +28,7 @@ import { zodResolver } from '@primevue/forms/resolvers/zod';
 import { z } from 'zod';
 import { useUserStore } from '#imports'
 import { emailSchema } from '@/utils/validation'
+import { toast } from 'vue-sonner'
 
 const { login } = useUserStore()
 
@@ -38,7 +37,6 @@ const emit = defineEmits<{
   (e: 'forgot-password'): void
 }>()
 
-const globalError = ref('')
 const loading = ref(false)
 
 const resolver = zodResolver(
@@ -51,14 +49,14 @@ const resolver = zodResolver(
 const onFormSubmit = async ({ valid, values }: any) => {
     if (valid) {
         loading.value = true
-        globalError.value = ''
         const result = await login({ email: values.email, password: values.password });
         loading.value = false
-        
+
         if (result && result.success) {
+             toast.success('Welcome back!')
              emit('success')
         } else {
-             globalError.value = result?.error || 'Login failed'
+             toast.error(result?.error || 'Login failed')
         }
     }
 }

@@ -46,8 +46,6 @@
       <Message v-if="$form.confirmPassword?.invalid" severity="error" size="small" variant="simple">{{ $form.confirmPassword.error.message }}</Message>
     </div>
     
-    <Message v-if="globalError" severity="error" size="small" variant="simple">{{ globalError }}</Message>
-
     <FormDivider />
     <GoogleAuthButton />
     
@@ -63,7 +61,8 @@ import { Form } from '@primevue/forms';
 import { zodResolver } from '@primevue/forms/resolvers/zod';
 import { z } from 'zod';
 import { useRuntimeConfig, useUserStore } from '#imports'
-import Turnstile from './Turnstile.vue' // Explicit import just in case
+import Turnstile from './Turnstile.vue'
+import { toast } from 'vue-sonner'
 
 const config = useRuntimeConfig()
 const { signup, resendVerification } = useUserStore()
@@ -72,7 +71,6 @@ const emit = defineEmits<{
   (e: 'success'): void
 }>()
 
-const globalError = ref('')
 const loading = ref(false)
 const success = ref(false)
 const submittedEmail = ref('')
@@ -97,11 +95,9 @@ const onVerify = (token: string) => {
 }
 
 const onFormSubmit = async ({ valid, values }: any) => {
-    globalError.value = ''
-    
     if (valid) {
         if (!captchaToken.value) {
-            globalError.value = 'Please complete the CAPTCHA check'
+            toast.error('Please complete the CAPTCHA check')
             return
         }
 
@@ -114,26 +110,25 @@ const onFormSubmit = async ({ valid, values }: any) => {
             captcha_token: captchaToken.value
         });
         loading.value = false
-        
+
         if (result && result.success) {
             submittedEmail.value = values.email
             success.value = true
+            toast.success('Account created! Please check your email to verify.')
         } else {
-             // Reset captcha on failure? Probably good idea but simplified here
-             globalError.value = result?.error || 'Signup failed'
+             toast.error(result?.error || 'Signup failed')
         }
     }
 }
 
 const resendEmail = async () => {
     if (!submittedEmail.value) return;
-    
-    // Optimistic UI or loading state could be added here
+
     const result = await resendVerification(submittedEmail.value);
     if (result.success) {
-        alert("Verification email resent!"); // Using alert for simplicity, could be a toast
+        toast.success("Verification email resent!")
     } else {
-        alert(result.error || "Failed to resend email");
+        toast.error(result.error || "Failed to resend email")
     }
 }
 </script>

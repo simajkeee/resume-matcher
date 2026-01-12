@@ -1,9 +1,5 @@
 <template>
   <form @submit.prevent="handleSubmit" class="space-y-4">
-    <div v-if="error" class="bg-red-50 text-red-500 p-3 rounded text-sm text-center">
-      {{ error }}
-    </div>
-
     <div>
       <label class="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
       <input 
@@ -38,6 +34,7 @@ import { ref } from 'vue'
 import { z } from 'zod'
 import { useRuntimeConfig } from '#imports'
 import Turnstile from './Turnstile.vue'
+import { toast } from 'vue-sonner'
 
 const emit = defineEmits<{
   (e: 'success'): void
@@ -45,7 +42,6 @@ const emit = defineEmits<{
 
 const config = useRuntimeConfig()
 const email = ref('')
-const error = ref('')
 const emailError = ref('')
 const isLoading = ref(false)
 const captchaToken = ref('')
@@ -57,10 +53,8 @@ const onVerify = (token: string) => {
 }
 
 const handleSubmit = async () => {
-  error.value = ''
   emailError.value = ''
-  
-  // Validation
+
   const result = emailSchema.safeParse(email.value)
   if (!result.success) {
     emailError.value = result.error.errors[0].message
@@ -68,7 +62,7 @@ const handleSubmit = async () => {
   }
 
   if (!captchaToken.value) {
-      error.value = 'Please complete the CAPTCHA check'
+      toast.error('Please complete the CAPTCHA check')
       return
   }
 
@@ -80,7 +74,7 @@ const handleSubmit = async () => {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
           email: email.value,
           captcha_token: captchaToken.value
       }),
@@ -89,16 +83,16 @@ const handleSubmit = async () => {
     const data = await response.json()
 
     if (!response.ok) {
-       // Check for rate limit
        if (response.status === 429) {
          throw new Error(data.message || 'Too many requests. Please try again later.')
        }
        throw new Error(data.message || 'Failed to send reset link')
     }
 
+    toast.success('Reset link sent! Check your email.')
     emit('success')
   } catch (e: any) {
-    error.value = e.message || 'An error occurred'
+    toast.error(e.message || 'An error occurred')
   } finally {
     isLoading.value = false
   }

@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	MinPaymentAmount = 10.0
+	MinPaymentAmount = 20.26
 	MaxPaymentAmount = 10000.0
 )
 
@@ -181,17 +181,13 @@ func (h *PaymentHandler) GetMinAmountHandler(w http.ResponseWriter, r *http.Requ
 	sendSuccessResponse(w, resp, http.StatusOK)
 }
 
-// calculateCredits returns credits based on pricing tiers with bonuses:
-// $10 = 26 tokens (20 base + 6 bonus), $20 = 56 tokens (40 base + 16 bonus)
+// calculateCredits returns credits based on pricing tier:
+// $20.26 = 60 tokens (New Year Starter Pack)
 func calculateCredits(amount float64) uint {
-	switch {
-	case amount >= 20.0:
-		return 56
-	case amount >= 10.0:
-		return 26
-	default:
-		return 0
+	if amount >= 20.26 {
+		return 60
 	}
+	return 0
 }
 
 // WebhookHandler handles incoming NOWPayments IPNs

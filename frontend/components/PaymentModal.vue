@@ -37,65 +37,23 @@
           </li>
         </ul>
 
-        <!-- Pricing Tiers -->
+        <!-- Pricing Tier -->
         <div class="space-y-2">
-          <p class="text-slate-500 text-xs text-center">Choose your package (2 tokens = 1 optimization)</p>
+          <p class="text-slate-500 text-xs text-center">Special New Year Offer (5 tokens = 1 optimization)</p>
 
-          <!-- Tier 1: $10 (Popular) -->
-          <div
-            @click="selectedTier = 'standard'"
-            :class="[
-              'p-3 rounded-lg border-2 cursor-pointer transition-all relative',
-              selectedTier === 'standard'
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 hover:border-slate-300'
-            ]"
-          >
-            <span class="absolute -top-2 left-4 px-1.5 py-0.5 bg-indigo-600 text-white text-[10px] font-semibold rounded-full">Most Popular</span>
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div :class="[
-                  'w-4 h-4 rounded-full border-2 flex items-center justify-center',
-                  selectedTier === 'standard' ? 'border-indigo-500' : 'border-slate-300'
-                ]">
-                  <div v-if="selectedTier === 'standard'" class="w-2 h-2 rounded-full bg-indigo-500"></div>
-                </div>
-                <div>
-                  <p class="font-semibold text-slate-800 text-sm">Standard</p>
-                  <p class="text-xs text-slate-500">26 tokens (13 optimizations)</p>
-                  <p class="text-[10px] text-green-600 font-medium">+6 bonus tokens!</p>
-                </div>
+          <!-- Single Tier: $20.26 (New Year Starter Pack) -->
+          <div class="p-4 rounded-lg border-2 border-indigo-500 bg-gradient-to-br from-indigo-50 to-violet-50 relative shadow-md">
+            <span class="absolute -top-2 left-4 px-2 py-0.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[10px] font-semibold rounded-full">New Year Starter Pack</span>
+            <div class="flex items-center justify-between mt-1">
+              <div>
+                <p class="font-bold text-slate-900 text-base">60 Tokens</p>
+                <p class="text-sm text-slate-600">12 full optimizations</p>
+                <p class="text-xs text-green-600 font-semibold mt-0.5">Best value for serious job seekers</p>
               </div>
-              <span class="text-lg font-bold text-slate-900">$10</span>
-            </div>
-          </div>
-
-          <!-- Tier 2: $20 (Best Value) -->
-          <div
-            @click="selectedTier = 'premium'"
-            :class="[
-              'p-3 rounded-lg border-2 cursor-pointer transition-all relative',
-              selectedTier === 'premium'
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 hover:border-slate-300'
-            ]"
-          >
-            <span class="absolute -top-2 left-4 px-1.5 py-0.5 bg-green-600 text-white text-[10px] font-semibold rounded-full">Best Value</span>
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <div :class="[
-                  'w-4 h-4 rounded-full border-2 flex items-center justify-center',
-                  selectedTier === 'premium' ? 'border-indigo-500' : 'border-slate-300'
-                ]">
-                  <div v-if="selectedTier === 'premium'" class="w-2 h-2 rounded-full bg-indigo-500"></div>
-                </div>
-                <div>
-                  <p class="font-semibold text-slate-800 text-sm">Premium</p>
-                  <p class="text-xs text-slate-500">56 tokens (28 optimizations)</p>
-                  <p class="text-[10px] text-green-600 font-medium">+16 bonus tokens!</p>
-                </div>
+              <div class="text-right">
+                <span class="text-2xl font-bold text-slate-900">$20.26</span>
+                <p class="text-[10px] text-slate-500">One-time payment</p>
               </div>
-              <span class="text-lg font-bold text-slate-900">$20</span>
             </div>
           </div>
         </div>
@@ -113,12 +71,12 @@
         <button
           @click="startPayment"
           :disabled="loading"
-          class="w-full py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-lg shadow-lg hover:shadow-xl transform transition-all active:scale-[0.98] flex justify-center items-center text-sm"
+          class="w-full py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-lg shadow-lg hover:shadow-xl transform transition-all active:scale-[0.98] flex justify-center items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span v-if="loading" class="mr-2 animate-spin">
              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
           </span>
-          Purchase {{ tierInfo[selectedTier].tokens }} Tokens for ${{ tierInfo[selectedTier].price }}
+          Purchase 60 Tokens for $20.26
         </button>
       </div>
     </div>
@@ -127,6 +85,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { toast } from 'vue-sonner'
 
 const props = defineProps<{
   visible: boolean
@@ -139,24 +98,16 @@ const emit = defineEmits<{
 const { apiFetch } = useApi()
 const loading = ref(false)
 
-type TierKey = 'standard' | 'premium'
-
-const selectedTier = ref<TierKey>('standard')
-
-const tierInfo: Record<TierKey, { price: number; tokens: number }> = {
-  standard: { price: 10, tokens: 26 },
-  premium: { price: 20, tokens: 56 }
-}
+const packagePrice = 20.26
 
 const startPayment = async () => {
     loading.value = true
-    const tier = tierInfo[selectedTier.value]
 
     try {
         const data: any = await apiFetch('/payment/create', {
             method: 'POST',
             body: {
-                amount: tier.price,
+                amount: packagePrice,
                 currency: 'usdttrc20'
             }
         })
@@ -164,12 +115,12 @@ const startPayment = async () => {
         if (data.invoice_url) {
             window.location.href = data.invoice_url
         } else {
-            alert('Payment creation failed. Please try again.')
+            toast.error('Payment creation failed. Please try again.')
         }
 
     } catch (e) {
         console.error(e)
-        alert('Payment creation failed. Please try again.')
+        toast.error('Payment creation failed. Please try again.')
     } finally {
         loading.value = false
     }

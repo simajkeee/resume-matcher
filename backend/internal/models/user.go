@@ -9,19 +9,24 @@ import (
 
 // User represents a user in our system
 type User struct {
-	ID               uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();primaryKey"`
-	Email            string    `gorm:"unique;not null"`
-	Provider         string    `gorm:"default:null"`
-	ProviderID       string    `gorm:"default:null"`
-	AvatarURL        string    `gorm:"default:null"`
-	Username         string    `gorm:"default:null"`
-	PasswordHash     string    `gorm:"default:null"`
-	IsVerified       bool      `gorm:"default:false"`
-	CreatedAt        time.Time
-	LastLogin        *time.Time
-	AnalysisCount    int        `gorm:"default:0"`
-	LastAnalysisDate *time.Time `gorm:"default:null"`
-	Credits          uint       `gorm:"default:0"`
+	ID                  uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	Email               string     `gorm:"unique;not null" json:"email"`
+	Provider            string     `gorm:"default:null" json:"provider"`
+	ProviderID          string     `gorm:"default:null" json:"provider_id"`
+	AvatarURL           string     `gorm:"default:null" json:"avatar_url"`
+	Username            string     `gorm:"default:null" json:"username"`
+	PasswordHash        string     `gorm:"default:null" json:"-"`
+	IsVerified          bool       `gorm:"default:false" json:"is_verified"`
+	CreatedAt           time.Time  `json:"created_at"`
+	LastLogin           *time.Time `json:"last_login"`
+	AnalysisCount       int        `gorm:"default:0" json:"analysis_count"`
+	LastAnalysisDate    *time.Time `gorm:"default:null" json:"last_analysis_date"`
+	Credits             uint       `gorm:"default:0" json:"credits"`
+	DailyCredits        uint       `gorm:"default:5" json:"daily_credits"`
+	DailyCreditsResetAt time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"daily_credits_reset_at"`
+	LastActionAt        *time.Time `gorm:"default:null" json:"last_action_at"`
+	DailyActionCount    uint       `gorm:"default:0" json:"daily_action_count"`
+	DailyActionResetAt  time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"daily_action_reset_at"`
 }
 
 // UserRepository defines the interface for user data operations
@@ -39,6 +44,14 @@ type UserRepository interface {
 	DeductCredit(id uuid.UUID) (bool, uint, error)
 	RefundCredit(id uuid.UUID) (uint, error)
 	GetCredits(id uuid.UUID) (uint, error)
+
+	ConsumeFreeCredit(id uuid.UUID) (success bool, remainingCredits uint, err error)
+	ConsumeTokens(id uuid.UUID, amount uint) (success bool, remainingTokens uint, err error)
+	ResetDailyCreditsIfNeeded(id uuid.UUID) error
+	CheckVelocityLimit(id uuid.UUID) error
+	CheckDailyCap(id uuid.UUID) error
+	IncrementActionCount(id uuid.UUID) error
+	RefundTokens(id uuid.UUID, amount uint) (uint, error)
 }
 
 // DBUserRepository handles database operations for users
@@ -232,4 +245,166 @@ func (r *DBUserRepository) GetCredits(id uuid.UUID) (uint, error) {
 		return 0, err
 	}
 	return user.Credits, nil
+}
+
+const (
+	DailyCreditsAmount = 5
+	MaxDailyActions    = 100
+	VelocityLimitSecs  = 3
+)
+
+// ResetDailyCreditsIfNeeded checks if 24 hours have passed and resets daily credits to 5
+func (r *DBUserRepository) ResetDailyCreditsIfNeeded(id uuid.UUID) error {
+	now := time.Now()
+	yesterday := now.Add(-24 * time.Hour)
+
+	result := database.DB.Model(&User{}).
+		Where("id = ? AND daily_credits_reset_at < ?", id, yesterday).
+		Updates(map[string]interface{}{
+			"daily_credits":          DailyCreditsAmount,
+			"daily_credits_reset_at": now,
+		})
+
+	return result.Error
+}
+
+// ConsumeFreeCredit atomically deducts 1 daily credit if available
+// Returns (success, remainingCredits, error)
+func (r *DBUserRepository) ConsumeFreeCredit(id uuid.UUID) (bool, uint, error) {
+	if err := r.ResetDailyCreditsIfNeeded(id); err != nil {
+		return false, 0, err
+	}
+
+	result := database.DB.Model(&User{}).
+		Where("id = ? AND daily_credits > 0", id).
+		Update("daily_credits", database.DB.Raw("daily_credits - 1"))
+
+	if result.Error != nil {
+		return false, 0, result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return false, 0, nil
+	}
+
+	var user User
+	if err := database.DB.Select("daily_credits").First(&user, "id = ?", id).Error; err != nil {
+		return true, 0, err
+	}
+
+	return true, user.DailyCredits, nil
+}
+
+// ConsumeTokens atomically deducts tokens from purchased balance
+// Returns (success, remainingTokens, error)
+func (r *DBUserRepository) ConsumeTokens(id uuid.UUID, amount uint) (bool, uint, error) {
+	result := database.DB.Model(&User{}).
+		Where("id = ? AND credits >= ?", id, amount).
+		Update("credits", database.DB.Raw("credits - ?", amount))
+
+	if result.Error != nil {
+		return false, 0, result.Error
+	}
+
+	if result.RowsAffected == 0 {
+		return false, 0, nil
+	}
+
+	var user User
+	if err := database.DB.Select("credits").First(&user, "id = ?", id).Error; err != nil {
+		return true, 0, err
+	}
+
+	return true, user.Credits, nil
+}
+
+// CheckVelocityLimit returns error if less than 10 seconds since last action
+func (r *DBUserRepository) CheckVelocityLimit(id uuid.UUID) error {
+	var user User
+	if err := database.DB.Select("last_action_at").First(&user, "id = ?", id).Error; err != nil {
+		return err
+	}
+
+	if user.LastActionAt != nil {
+		timeSinceLastAction := time.Since(*user.LastActionAt)
+		if timeSinceLastAction < VelocityLimitSecs*time.Second {
+			return &VelocityLimitError{
+				WaitSeconds: int(VelocityLimitSecs - int(timeSinceLastAction.Seconds())),
+			}
+		}
+	}
+
+	return nil
+}
+
+// CheckDailyCap returns error if user has reached 100 actions today
+func (r *DBUserRepository) CheckDailyCap(id uuid.UUID) error {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+
+	result := database.DB.Model(&User{}).
+		Where("id = ? AND (daily_action_reset_at IS NULL OR daily_action_reset_at < ?)", id, today).
+		Updates(map[string]interface{}{
+			"daily_action_count":    0,
+			"daily_action_reset_at": now,
+		})
+
+	if result.Error != nil {
+		return result.Error
+	}
+
+	var user User
+	if err := database.DB.Select("daily_action_count").First(&user, "id = ?", id).Error; err != nil {
+		return err
+	}
+
+	if user.DailyActionCount >= MaxDailyActions {
+		return &DailyCapError{}
+	}
+
+	return nil
+}
+
+// IncrementActionCount increments daily action count and updates LastActionAt
+func (r *DBUserRepository) IncrementActionCount(id uuid.UUID) error {
+	now := time.Now()
+	return database.DB.Model(&User{}).
+		Where("id = ?", id).
+		Updates(map[string]interface{}{
+			"daily_action_count": database.DB.Raw("daily_action_count + 1"),
+			"last_action_at":     now,
+		}).Error
+}
+
+// RefundTokens atomically adds tokens back (for failed operations)
+func (r *DBUserRepository) RefundTokens(id uuid.UUID, amount uint) (uint, error) {
+	err := database.DB.Model(&User{}).
+		Where("id = ? AND credits + ? <= ?", id, amount, MaxCredits).
+		Update("credits", database.DB.Raw("credits + ?", amount)).Error
+	if err != nil {
+		return 0, err
+	}
+
+	var user User
+	if err := database.DB.Select("credits").First(&user, "id = ?", id).Error; err != nil {
+		return 0, err
+	}
+
+	return user.Credits, nil
+}
+
+// VelocityLimitError is returned when user exceeds velocity limit
+type VelocityLimitError struct {
+	WaitSeconds int
+}
+
+func (e *VelocityLimitError) Error() string {
+	return "velocity limit exceeded, please wait before next action"
+}
+
+// DailyCapError is returned when user exceeds daily action cap
+type DailyCapError struct{}
+
+func (e *DailyCapError) Error() string {
+	return "daily action limit reached (100 actions per day)"
 }

@@ -18,8 +18,9 @@ type RefreshResponse struct {
 
 // UserResponse represents the user data returned to clients
 type UserResponse struct {
-	ID       string `json:"id"`
-	Email    string `json:"email"`
-	Username string `json:"username"`
-	Credits  uint   `json:"credits"`
+	ID           string `json:"id"`
+	Email        string `json:"email"`
+	Username     string `json:"username"`
+	Credits      uint   `json:"credits"`
+	DailyCredits uint   `json:"daily_credits"`
 }

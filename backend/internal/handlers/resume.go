@@ -78,33 +78,144 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	slog.InfoContext(r.Context(), "resume_analysis_started")
+	userID, ok := middleware.GetUserID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
 
-	// Check limit if user is authenticated
-	if userID, ok := middleware.GetUserID(r); ok {
-		allowed, err := h.userRepo.CheckAndIncrementAnalysisCount(userID)
+	slog.InfoContext(r.Context(), "resume_analysis_started",
+		slog.String("user_id", userID.String()),
+	)
+
+	if err := h.userRepo.CheckVelocityLimit(userID); err != nil {
+		if velErr, ok := err.(*models.VelocityLimitError); ok {
+			slog.WarnContext(r.Context(), "velocity_limit_exceeded",
+				slog.String("user_id", userID.String()),
+				slog.Int("wait_seconds", velErr.WaitSeconds),
+			)
+			http.Error(w, fmt.Sprintf("Please wait %d seconds before next action", velErr.WaitSeconds), http.StatusTooManyRequests)
+			return
+		}
+		logger.Error(r.Context(), "velocity_check_error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	if err := h.userRepo.CheckDailyCap(userID); err != nil {
+		if _, ok := err.(*models.DailyCapError); ok {
+			slog.WarnContext(r.Context(), "daily_cap_reached",
+				slog.String("user_id", userID.String()),
+			)
+			http.Error(w, "Daily action limit reached (100 actions per day)", http.StatusTooManyRequests)
+			return
+		}
+		logger.Error(r.Context(), "daily_cap_check_error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	operationID := uuid.New().String()
+	creditType := "unknown"
+
+	success, remainingFree, err := h.userRepo.ConsumeFreeCredit(userID)
+	if err != nil {
+		logger.Error(r.Context(), "free_credit_consumption_error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	if success {
+		creditType = "free"
+		slog.InfoContext(r.Context(), "credit_consumed",
+			slog.String("user_id", userID.String()),
+			slog.String("operation_id", operationID),
+			slog.String("credit_type", "free"),
+			slog.Uint64("amount", 1),
+			slog.Uint64("remaining_free", uint64(remainingFree)),
+		)
+	} else {
+		success, remainingTokens, err := h.userRepo.ConsumeTokens(userID, 1)
 		if err != nil {
-			logger.Error(r.Context(), "limit_check_error", err)
+			logger.Error(r.Context(), "token_consumption_error", err)
 			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 			return
 		}
-		if !allowed {
-			slog.WarnContext(r.Context(), "daily_limit_reached", slog.String("user_id", userID.String()))
-			http.Error(w, "Daily analysis limit reached (5/day)", http.StatusForbidden)
+
+		if !success {
+			slog.WarnContext(r.Context(), "insufficient_credits",
+				slog.String("user_id", userID.String()),
+				slog.String("operation_id", operationID),
+				slog.String("operation", "resume_analysis"),
+				slog.Uint64("required_tokens", 1),
+				slog.Uint64("available_tokens", 0),
+			)
+			http.Error(w, "Insufficient credits. Please purchase tokens to continue.", http.StatusPaymentRequired)
 			return
 		}
+
+		creditType = "paid"
+
+		if err := h.paymentRepo.CreateCreditTransaction(
+			userID,
+			-1,
+			"usage",
+			operationID,
+			"Resume analysis",
+			int(remainingTokens),
+		); err != nil {
+			logger.Error(r.Context(), "create_transaction_failed", err)
+		}
+
+		slog.InfoContext(r.Context(), "credit_consumed",
+			slog.String("user_id", userID.String()),
+			slog.String("operation_id", operationID),
+			slog.String("credit_type", "paid"),
+			slog.Uint64("amount", 1),
+			slog.Uint64("remaining_tokens", uint64(remainingTokens)),
+		)
 	}
 
-	// Call Gemini
+	if err := h.userRepo.IncrementActionCount(userID); err != nil {
+		logger.Error(r.Context(), "increment_action_count_error", err)
+	}
+
 	result, err := llm.AnalyzeResume(req.Resume, req.JobDesc)
 	if err != nil {
 		logger.Error(r.Context(), "resume_analysis_failed", err)
-		// Return generic error to user to prevent internal detail leakage
+
+		if creditType == "paid" {
+			refundBalance, refundErr := h.userRepo.RefundCredit(userID)
+			if refundErr != nil {
+				logger.Error(r.Context(), "credit_refund_failed", refundErr)
+			} else {
+				if err := h.paymentRepo.CreateCreditTransaction(
+					userID,
+					1,
+					"refund",
+					operationID,
+					fmt.Sprintf("Refund for failed analysis %s", operationID),
+					int(refundBalance),
+				); err != nil {
+					logger.Error(r.Context(), "create_refund_transaction_failed", err)
+				}
+
+				slog.InfoContext(r.Context(), "credit_refunded",
+					slog.String("user_id", userID.String()),
+					slog.String("operation_id", operationID),
+					slog.Uint64("new_balance", uint64(refundBalance)),
+				)
+			}
+		}
+
 		http.Error(w, "Analysis service is temporarily unavailable", http.StatusInternalServerError)
 		return
 	}
 
-	slog.InfoContext(r.Context(), "resume_analysis_completion_success")
+	slog.InfoContext(r.Context(), "resume_analysis_completion_success",
+		slog.String("operation_id", operationID),
+		slog.String("credit_type", creditType),
+	)
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
 }
@@ -137,58 +248,107 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Deduct Credit
-	success, newBalance, err := h.userRepo.DeductCredit(userID)
-	if err != nil {
-		logger.Error(r.Context(), "credit_deduction_error", err)
+	slog.InfoContext(r.Context(), "resume_optimization_started",
+		slog.String("user_id", userID.String()),
+	)
+
+	if err := h.userRepo.CheckVelocityLimit(userID); err != nil {
+		if velErr, ok := err.(*models.VelocityLimitError); ok {
+			slog.WarnContext(r.Context(), "velocity_limit_exceeded",
+				slog.String("user_id", userID.String()),
+				slog.Int("wait_seconds", velErr.WaitSeconds),
+			)
+			http.Error(w, fmt.Sprintf("Please wait %d seconds before next action", velErr.WaitSeconds), http.StatusTooManyRequests)
+			return
+		}
+		logger.Error(r.Context(), "velocity_check_error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
-	if !success {
-		slog.WarnContext(r.Context(), "insufficient_credits", slog.String("user_id", userID.String()))
-		http.Error(w, "Insufficient credits. Please top up to continue.", http.StatusPaymentRequired)
+
+	if err := h.userRepo.CheckDailyCap(userID); err != nil {
+		if _, ok := err.(*models.DailyCapError); ok {
+			slog.WarnContext(r.Context(), "daily_cap_reached",
+				slog.String("user_id", userID.String()),
+			)
+			http.Error(w, "Daily action limit reached (100 actions per day)", http.StatusTooManyRequests)
+			return
+		}
+		logger.Error(r.Context(), "daily_cap_check_error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
 	}
 
-	// Create operation ID for audit trail
+	const optimizationCost = 5
+
+	success, remainingTokens, err := h.userRepo.ConsumeTokens(userID, optimizationCost)
+	if err != nil {
+		logger.Error(r.Context(), "token_consumption_error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
 	operationID := uuid.New().String()
 
-	// Log credit usage
-	h.paymentRepo.CreateCreditTransaction(
+	if !success {
+		slog.WarnContext(r.Context(), "insufficient_tokens",
+			slog.String("user_id", userID.String()),
+			slog.String("operation_id", operationID),
+			slog.String("operation", "resume_optimization"),
+			slog.Uint64("required_tokens", optimizationCost),
+			slog.Uint64("available_tokens", 0),
+		)
+		http.Error(w, fmt.Sprintf("Insufficient tokens. Optimization requires %d tokens. Please purchase tokens to continue.", optimizationCost), http.StatusPaymentRequired)
+		return
+	}
+
+	if err := h.paymentRepo.CreateCreditTransaction(
 		userID,
-		-1,
+		-int(optimizationCost),
 		"usage",
 		operationID,
 		"Resume optimization",
-		int(newBalance),
-	)
+		int(remainingTokens),
+	); err != nil {
+		logger.Error(r.Context(), "create_transaction_failed", err)
+	}
 
-	slog.InfoContext(r.Context(), "resume_optimization_started",
+	slog.InfoContext(r.Context(), "tokens_consumed",
 		slog.String("user_id", userID.String()),
 		slog.String("operation_id", operationID),
+		slog.String("credit_type", "paid"),
+		slog.Uint64("amount", optimizationCost),
+		slog.Uint64("remaining_tokens", uint64(remainingTokens)),
 	)
+
+	if err := h.userRepo.IncrementActionCount(userID); err != nil {
+		logger.Error(r.Context(), "increment_action_count_error", err)
+	}
 
 	optimizedResume, err := llm.GenerateOptimizedResume(req.Resume, req.JobDesc, req.MissingKeywords)
 	if err != nil {
 		logger.Error(r.Context(), "resume_optimization_failed", err)
 
-		// Refund credit on LLM failure
-		refundBalance, refundErr := h.userRepo.RefundCredit(userID)
+		refundBalance, refundErr := h.userRepo.RefundTokens(userID, optimizationCost)
 		if refundErr != nil {
-			logger.Error(r.Context(), "credit_refund_failed", refundErr)
+			logger.Error(r.Context(), "token_refund_failed", refundErr)
 		} else {
-			// Log the refund
-			h.paymentRepo.CreateCreditTransaction(
+			if err := h.paymentRepo.CreateCreditTransaction(
 				userID,
-				1,
+				int(optimizationCost),
 				"refund",
 				operationID,
 				fmt.Sprintf("Refund for failed optimization %s", operationID),
 				int(refundBalance),
-			)
-			slog.InfoContext(r.Context(), "credit_refunded",
+			); err != nil {
+				logger.Error(r.Context(), "create_refund_transaction_failed", err)
+			}
+
+			slog.InfoContext(r.Context(), "tokens_refunded",
 				slog.String("user_id", userID.String()),
 				slog.String("operation_id", operationID),
+				slog.Uint64("amount", optimizationCost),
+				slog.Uint64("new_balance", uint64(refundBalance)),
 			)
 		}
 

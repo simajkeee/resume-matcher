@@ -10,10 +10,6 @@
         </button>
       </div>
 
-      <div v-if="successMessage" class="mb-4 p-3 bg-green-50 text-green-700 rounded-lg text-sm text-center">
-        {{ successMessage }}
-      </div>
-
       <div v-if="mode === 'signup'">
         <SignupForm @success="handleSignupSuccess" />
       </div>
@@ -50,6 +46,7 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import { toast } from 'vue-sonner'
 
 const props = defineProps<{
   isOpen: boolean,
@@ -61,7 +58,6 @@ const emit = defineEmits<{
 }>()
 
 const mode = ref<'login' | 'signup' | 'forgot-password'>('login')
-const successMessage = ref('')
 
 const title = computed(() => {
     switch (mode.value) {
@@ -71,30 +67,22 @@ const title = computed(() => {
     }
 })
 
-// Update internal mode if prop changes (when opening)
 watch(() => props.initialMode, (newMode) => {
     if (newMode) {
         mode.value = newMode
-        successMessage.value = ''
     }
 }, { immediate: true })
 
 const close = () => {
   emit('close')
-  successMessage.value = ''
-  // Reset mode to login on close after a short delay so animation looks okay? 
-  // Or just leave it. 
-  // Better to reset if it was forgot password back to login for next time?
-  // Let's leave it for now.
 }
 
 const handleSignupSuccess = () => {
-    successMessage.value = "Account created successfully! Please login."
+    toast.success("Account created successfully! Please login.")
     mode.value = 'login'
 }
 
 const handleForgotSuccess = () => {
-    successMessage.value = "If an account exists, a reset link has been sent."
-    // Don't switch mode immediately, let user see message
+    toast.info("If an account exists, a reset link has been sent.")
 }
 </script>

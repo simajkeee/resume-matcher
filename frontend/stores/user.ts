@@ -14,6 +14,7 @@ export const useUserStore = defineStore('user', () => {
 
             isLoggedIn.value = true
             localStorage.setItem('access_token', data.token)
+            await fetchUser()
             return { success: true }
         } catch (e: any) {
             console.error("Login failed", e)
