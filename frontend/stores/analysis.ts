@@ -1,17 +1,31 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import {computed, ComputedRef, ref} from 'vue'
 import { toast } from 'vue-sonner'
 
 export const useAnalysisStore = defineStore('analysis', () => {
     const { apiFetch } = useApi()
 
+    const formResume = ref('')
+    const formJobDesc = ref('')
+    const score = ref(0)
+    const missingKeywords = ref<string[]|null>([])
+    const aiSuggestion = ref('')
+
+    const analyzedResume = ref('')
+    const analyzedJobDesc = ref('')
+
     const loading = ref(false)
     const optimizing = ref(false)
     const results = ref<any>(null)
     const optimizedResume = ref<string | null>(null)
-    const currentResume = ref('')
-    const currentJobDesc = ref('')
     const showPaymentModal = ref(false)
+
+    const formResumeTrimmed = computed(() => formResume.value.trim())
+    const formJobDescTrimmed = computed(() => formJobDesc.value.trim())
+    const inputsChanged = computed(() =>
+        formResumeTrimmed.value && formJobDescTrimmed.value
+            && (formResumeTrimmed.value !== analyzedResume.value || formJobDescTrimmed.value !== analyzedJobDesc.value)
+    )
 
     const handleApiError = (err: any, defaultMsg: string) => {
         const statusCode = err.statusCode || err.response?.status
@@ -41,19 +55,16 @@ export const useAnalysisStore = defineStore('analysis', () => {
 
     const analyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
         loading.value = true
-        currentResume.value = resume
-        currentJobDesc.value = jobDesc
-
-        localStorage.setItem('resume_text', resume)
-        localStorage.setItem('job_desc_text', jobDesc)
+        analyzedResume.value = resume
+        analyzedJobDesc.value = jobDesc
 
         try {
             const data: any = await apiFetch('/analyze', {
                 method: 'POST',
                 body: { resume, job_desc: jobDesc }
             })
+
             results.value = data
-            localStorage.setItem('analysis_results_data', JSON.stringify(data))
         } catch (err: any) {
             handleApiError(err, 'Analysis failed')
         } finally {
@@ -68,7 +79,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
                 body: {
-                    resume: currentResume.value,
+                    resume: analyzedResume.value,
                     job_desc: currentJobDesc.value,
                     missing_keywords: missingKeywords,
                 }
@@ -82,29 +93,32 @@ export const useAnalysisStore = defineStore('analysis', () => {
         }
     }
 
-    const restoreState = () => {
-        const savedResults = localStorage.getItem('analysis_results_data')
-        if (savedResults) {
-            results.value = JSON.parse(savedResults)
+    const restoreState = (lastAnalysisResult: LastAnalysisResult | null) => {
+        if (!lastAnalysisResult) {
+            score.value = 0
+            missingKeywords.value = null
+            aiSuggestion.value = ''
+            return
         }
 
-        const savedOptimized = localStorage.getItem('optimized_resume_text')
-        if (savedOptimized) {
-            optimizedResume.value = savedOptimized
-        }
-
-        console.log(localStorage.getItem('resume_text'))
-        currentResume.value = localStorage.getItem('resume_text') || ''
-        currentJobDesc.value = localStorage.getItem('job_desc_text') || ''
+        formResume.value = lastAnalysisResult.form_resume
+        formJobDesc.value = lastAnalysisResult.form_job_description
+        score.value = lastAnalysisResult.score
+        missingKeywords.value = lastAnalysisResult.missing_keywords
+        aiSuggestion.value = lastAnalysisResult.ai_suggestions
     }
 
     return {
+        formResume,
+        formJobDesc,
+        score,
+        missingKeywords,
+        aiSuggestion,
+        optimizedResume,
         loading,
         optimizing,
         results,
-        optimizedResume,
-        currentResume,
-        currentJobDesc,
+        inputsChanged,
         showPaymentModal,
         analyze,
         optimize,

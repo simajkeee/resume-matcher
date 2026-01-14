@@ -14,7 +14,10 @@ import (
 var DB *gorm.DB
 
 func ConnectDB() {
-	host := "postgres" // Service name in compose.yaml
+	host := os.Getenv("DB_HOST")
+	if host == "" {
+		host = "postgres"
+	}
 	user := os.Getenv("POSTGRES_USER")
 	password := os.Getenv("POSTGRES_PASSWORD")
 	dbname := os.Getenv("POSTGRES_DB")

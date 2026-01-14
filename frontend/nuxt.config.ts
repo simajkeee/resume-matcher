@@ -3,6 +3,12 @@ import Aura from '@primevue/themes/aura';
 export default defineNuxtConfig({
     devtools: { enabled: true },
     modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt', '@primevue/nuxt-module'],
+    sourcemap: {
+        server: true, client: true
+    },
+    pinia: {
+      autoImports: ['defineStore', 'storeToRefs', 'useStore', 'useFetch'],
+    },
     primevue: {
         options: {
             theme: {

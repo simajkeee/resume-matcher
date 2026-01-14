@@ -212,6 +212,17 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	err = h.userRepo.UpdateLastAnalysis(userID, &models.LastAnalysis{
+		FormResume:         req.Resume,
+		FormJobDescription: req.JobDesc,
+		Score:              result.Score,
+		MissingKeywords:    result.MissingKeywords,
+		AISuggestion:       result.Suggestion,
+	})
+	if err != nil {
+		logger.Error(r.Context(), "update_last_analysis_failed", err)
+	}
+
 	slog.InfoContext(r.Context(), "resume_analysis_completion_success",
 		slog.String("operation_id", operationID),
 		slog.String("credit_type", creditType),

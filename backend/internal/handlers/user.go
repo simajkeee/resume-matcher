@@ -50,6 +50,15 @@ func (h *UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var LastAnalysis models.LastAnalysis
+	if len(user.LastAnalysisResult) > 0 && string(user.LastAnalysisResult) != "null" {
+		err = json.Unmarshal(user.LastAnalysisResult, &LastAnalysis)
+		if err != nil {
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+	}
+
 	// Return user profile (excluding sensitive data)
 	response := apiModels.UserResponse{
 		ID:           user.ID.String(),
@@ -57,6 +66,14 @@ func (h *UserHandler) Profile(w http.ResponseWriter, r *http.Request) {
 		Username:     user.Username,
 		Credits:      user.Credits,
 		DailyCredits: user.DailyCredits,
+		LastAnalysisResult: apiModels.LastAnalysisResponse{
+			FormResume:      LastAnalysis.FormResume,
+			FormJobDesc:     LastAnalysis.FormJobDescription,
+			Score:           LastAnalysis.Score,
+			MissingKeywords: LastAnalysis.MissingKeywords,
+			AISuggestion:    LastAnalysis.AISuggestion,
+			OptimizedResume: LastAnalysis.OptimizedResume,
+		},
 	}
 
 	w.Header().Set("Content-Type", "application/json")

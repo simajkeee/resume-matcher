@@ -2,17 +2,12 @@
   <div>
     <AnalysisForm
         :loading="analysisStore.loading"
-        @analyze="handleAnalyze"
+        @analyzed="updateUsersDetails"
     />
 
     <AnalysisResults
-        v-if="userStore.isLoggedIn && analysisStore.results"
-        :score="analysisStore.results.score"
-        :missing-keywords="analysisStore.results.missing_keywords"
-        :suggestion="analysisStore.results.suggestion"
-        :optimizing="analysisStore.optimizing"
-        :optimized-resume="analysisStore.optimizedResume"
-        @optimize="handleOptimize"
+        v-if="userStore.isLoggedIn"
+        @optimize="updateUsersDetails"
     />
 
     <PaymentModal
@@ -31,15 +26,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const analysisStore = useAnalysisStore()
 
-const handleOptimize = async () => {
-    // Optimization is triggered within AnalysisResults component
-    // We just need to refresh user data (credits) here
-    await userStore.fetchUser()
-}
-
-const handleAnalyze = async (payload: { resume: string; jobDesc: string }) => {
-    // Analysis is now triggered within AnalysisForm component
-    await userStore.fetchUser()
+const updateUsersDetails = async () => {
+  await userStore.fetchUser()
 }
 
 // Helper to get cookie value
@@ -64,9 +52,5 @@ onMounted(async () => {
         delete query.oauth_success
         router.replace({ query })
     }
-
-    // Restore analysis state
-    console.log('Restoring analysis state...')
-    analysisStore.restoreState()
 })
 </script>

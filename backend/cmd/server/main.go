@@ -26,8 +26,7 @@ import (
 func main() {
 	// Load .env.local first (if exists), then .env as fallback
 	// .env.local values take precedence over .env
-	_ = godotenv.Load(".env.local")
-	err := godotenv.Load()
+	err := godotenv.Load("../.env", "../.env.local")
 	if err != nil {
 		log.Println("No .env file found, relying on system environment variables")
 	}
@@ -111,7 +110,7 @@ func main() {
 	// Public routes
 	// Webhooks - Specific handling, strictly rate limited but effectively public logic
 	r.Handle("/api/webhooks/nowpayments", generalRateLimit(http.HandlerFunc(paymentHandler.WebhookHandler))).Methods("POST")
-    r.Handle("/api/payment/min-amount", generalRateLimit(http.HandlerFunc(paymentHandler.GetMinAmountHandler)))
+	r.Handle("/api/payment/min-amount", generalRateLimit(http.HandlerFunc(paymentHandler.GetMinAmountHandler)))
 
 	authRouter := r.PathPrefix("/api/auth").Subrouter()
 
@@ -153,5 +152,5 @@ func main() {
 	log.Printf("Server starting on localhost:%s", port)
 	// Apply CORS first, then CSRF protection
 	handler := middleware.CORS(middleware.CSRFProtection(r))
-	log.Fatal(http.ListenAndServe(":" + port, handler))
+	log.Fatal(http.ListenAndServe(":"+port, handler))
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="mt-8 border-t border-slate-100 pt-8 animate-fade-in-up">
     <!-- Score Row -->
-    <div class="mb-8 text-center">
+    <div v-if="score && score > 0" class="mb-8 text-center">
         <div class="inline-flex items-center justify-center p-4 bg-white rounded-full shadow-lg border-4" :class="scoreColorBorder">
             <span class="text-4xl font-bold" :class="scoreColorText">{{ score }}%</span>
             <span class="ml-2 text-slate-500 font-medium">Match</span>
@@ -15,7 +15,7 @@
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
                 Missing Keywords
             </h3>
-            <div class="flex flex-wrap gap-2">
+            <div v-if="missingKeywords" class="flex flex-wrap gap-2">
                 <span v-for="keyword in missingKeywords" :key="keyword" class="px-3 py-1 bg-white text-red-600 rounded-full text-sm font-medium shadow-sm border border-red-100">
                     {{ keyword }}
                 </span>
@@ -29,7 +29,7 @@
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 AI Suggestion
             </h3>
-            <p class="text-slate-700 leading-relaxed">{{ suggestion }}</p>
+            <p class="text-slate-700 leading-relaxed">{{ aiSuggestion }}</p>
         </div>
     </div>
 
@@ -75,57 +75,42 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import {computed, ref} from 'vue'
 import { storeToRefs } from 'pinia'
-import PaymentModal from './PaymentModal.vue'
 
-const props = defineProps<{
-    score: number
-    missingKeywords: string[]
-    suggestion: string
-    optimizing: boolean
-    optimizedResume: string | null
-}>()
+import PaymentModal from './PaymentModal.vue'
 
 const emit = defineEmits(['optimize'])
 
+const analysisStore = useAnalysisStore()
+const { score, missingKeywords, aiSuggestion } = storeToRefs(analysisStore)
+const { user } = storeToRefs(useUserStore())
+
+const isPaymentModalVisible = ref(false)
 const scoreColorBorder = computed(() => {
-    if (props.score >= 80) {
-        return 'border-green-500'
-    }
-
-    if (props.score >= 50) {
-        return 'border-yellow-500'
-    }
-
+  if (score.value <= 50) {
     return 'border-red-500'
+  }
+
+  return score.value >= 80 ? 'border-green-500' : 'border-yellow-500'
 })
 
 const scoreColorText = computed(() => {
-    if (props.score >= 80) {
-        return 'border-green-600'
-    }
-
-    if (props.score >= 50) {
-        return 'border-yellow-600'
-    }
-
+  if (score.value <= 50) {
     return 'border-red-600'
+  }
+
+  return score.value >= 80 ? 'border-green-600' : 'border-yellow-600'
 })
-
-const isPaymentModalVisible = ref(false)
-const userStore = useUserStore()
-const { user } = storeToRefs(userStore)
-
-import { useAnalysisStore } from '@/stores/analysis'
-const analysisStore = useAnalysisStore()
 
 const handleOptimize = async () => {
     if (user.value && user.value.credits > 0) {
-        await analysisStore.optimize()
-        emit('optimize')
-    } else {
-        isPaymentModalVisible.value = true
+      await analysisStore.optimize()
+      emit('optimize')
+
+      return
     }
+
+    isPaymentModalVisible.value = true
 }
 </script>

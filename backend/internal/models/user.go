@@ -1,32 +1,44 @@
 package models
 
 import (
+	"encoding/json"
 	"resume-matcher/internal/database"
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/datatypes"
 )
+
+type LastAnalysis struct {
+	FormResume         string   `json:"form_resume"`
+	FormJobDescription string   `json:"form_job_description"`
+	Score              int      `json:"score"`
+	MissingKeywords    []string `json:"missing_keywords"`
+	AISuggestion       string   `json:"ai_suggestions"`
+	OptimizedResume    string   `json:"optimized_resume"`
+}
 
 // User represents a user in our system
 type User struct {
-	ID                  uuid.UUID  `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-	Email               string     `gorm:"unique;not null" json:"email"`
-	Provider            string     `gorm:"default:null" json:"provider"`
-	ProviderID          string     `gorm:"default:null" json:"provider_id"`
-	AvatarURL           string     `gorm:"default:null" json:"avatar_url"`
-	Username            string     `gorm:"default:null" json:"username"`
-	PasswordHash        string     `gorm:"default:null" json:"-"`
-	IsVerified          bool       `gorm:"default:false" json:"is_verified"`
-	CreatedAt           time.Time  `json:"created_at"`
-	LastLogin           *time.Time `json:"last_login"`
-	AnalysisCount       int        `gorm:"default:0" json:"analysis_count"`
-	LastAnalysisDate    *time.Time `gorm:"default:null" json:"last_analysis_date"`
-	Credits             uint       `gorm:"default:0" json:"credits"`
-	DailyCredits        uint       `gorm:"default:5" json:"daily_credits"`
-	DailyCreditsResetAt time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"daily_credits_reset_at"`
-	LastActionAt        *time.Time `gorm:"default:null" json:"last_action_at"`
-	DailyActionCount    uint       `gorm:"default:0" json:"daily_action_count"`
-	DailyActionResetAt  time.Time  `gorm:"default:CURRENT_TIMESTAMP" json:"daily_action_reset_at"`
+	ID                  uuid.UUID      `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	Email               string         `gorm:"unique;not null" json:"email"`
+	Provider            string         `gorm:"default:null" json:"provider"`
+	ProviderID          string         `gorm:"default:null" json:"provider_id"`
+	AvatarURL           string         `gorm:"default:null" json:"avatar_url"`
+	Username            string         `gorm:"default:null" json:"username"`
+	PasswordHash        string         `gorm:"default:null" json:"-"`
+	IsVerified          bool           `gorm:"default:false" json:"is_verified"`
+	CreatedAt           time.Time      `json:"created_at"`
+	LastLogin           *time.Time     `json:"last_login"`
+	AnalysisCount       int            `gorm:"default:0" json:"analysis_count"`
+	LastAnalysisDate    *time.Time     `gorm:"default:null" json:"last_analysis_date"`
+	Credits             uint           `gorm:"default:0" json:"credits"`
+	DailyCredits        uint           `gorm:"default:5" json:"daily_credits"`
+	DailyCreditsResetAt time.Time      `gorm:"default:CURRENT_TIMESTAMP" json:"daily_credits_reset_at"`
+	LastActionAt        *time.Time     `gorm:"default:null" json:"last_action_at"`
+	DailyActionCount    uint           `gorm:"default:0" json:"daily_action_count"`
+	DailyActionResetAt  time.Time      `gorm:"default:CURRENT_TIMESTAMP" json:"daily_action_reset_at"`
+	LastAnalysisResult  datatypes.JSON `gorm:"type:jsonb;default:null" json:"last_analysis_result"`
 }
 
 // UserRepository defines the interface for user data operations
@@ -52,6 +64,9 @@ type UserRepository interface {
 	CheckDailyCap(id uuid.UUID) error
 	IncrementActionCount(id uuid.UUID) error
 	RefundTokens(id uuid.UUID, amount uint) (uint, error)
+
+	GetUsersLastAnalysis(id uuid.UUID) (*LastAnalysis, error)
+	UpdateLastAnalysis(id uuid.UUID, analysis *LastAnalysis) error
 }
 
 // DBUserRepository handles database operations for users
@@ -61,6 +76,26 @@ type DBUserRepository struct {
 // NewUserRepository creates a new user repository
 func NewUserRepository() UserRepository {
 	return &DBUserRepository{}
+}
+
+func (r *DBUserRepository) GetUsersLastAnalysis(id uuid.UUID) (*LastAnalysis, error) {
+	var lastAnalysis LastAnalysis
+	if err := database.DB.Model(&User{}).Select("last_analysis_result").First(&lastAnalysis, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+
+	return &lastAnalysis, nil
+}
+
+func (r *DBUserRepository) UpdateLastAnalysis(id uuid.UUID, analysis *LastAnalysis) error {
+	jsonData, err := json.Marshal(analysis)
+	if err != nil {
+		return err
+	}
+
+	return database.DB.Model(&User{}).
+		Where("id = ?", id).
+		Update("last_analysis_result", datatypes.JSON(jsonData)).Error
 }
 
 // CreateUser adds a new user to the database

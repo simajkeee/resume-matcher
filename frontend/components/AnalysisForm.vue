@@ -4,13 +4,13 @@
       <div>
         <div class="flex justify-between items-center mb-2">
           <label for="resume" class="block text-sm font-semibold text-slate-700">Your Resume</label>
-          <span class="text-xs" :class="resume.length > MAX_RESUME_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
-            {{ resume.length.toLocaleString() }} / {{ MAX_RESUME_LENGTH.toLocaleString() }}
+          <span class="text-xs" :class="formResume.length > MAX_RESUME_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
+            {{ formResume.length.toLocaleString() }} / {{ MAX_RESUME_LENGTH.toLocaleString() }}
           </span>
         </div>
         <textarea
           id="resume"
-          v-model="resume"
+          v-model="formResume"
           rows="12"
           :maxlength="MAX_RESUME_LENGTH"
           class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
@@ -20,13 +20,13 @@
       <div>
         <div class="flex justify-between items-center mb-2">
           <label for="job_desc" class="block text-sm font-semibold text-slate-700">Job Description</label>
-          <span class="text-xs" :class="jobDesc.length > MAX_JOB_DESC_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
-            {{ jobDesc.length.toLocaleString() }} / {{ MAX_JOB_DESC_LENGTH.toLocaleString() }}
+          <span class="text-xs" :class="formJobDesc.length > MAX_JOB_DESC_LENGTH * 0.9 ? 'text-red-500' : 'text-slate-400'">
+            {{ formJobDesc.length.toLocaleString() }} / {{ MAX_JOB_DESC_LENGTH.toLocaleString() }}
           </span>
         </div>
         <textarea
           id="job_desc"
-          v-model="jobDesc"
+          v-model="formJobDesc"
           rows="12"
           :maxlength="MAX_JOB_DESC_LENGTH"
           class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
@@ -54,12 +54,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-
 const MAX_RESUME_LENGTH = 50000
 const MAX_JOB_DESC_LENGTH = 30000
-
-import { useAnalysisStore } from '@/stores/analysis'
 
 const analysisStore = useAnalysisStore()
 
@@ -70,22 +66,20 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'analyze', payload: { resume: string; jobDesc: string }): void
+  (e: 'analyzed', payload: { resume: string; jobDesc: string }): void
 }>()
 
-const resume = ref('')
-const jobDesc = ref('')
-
-onMounted(() => {
-    resume.value = localStorage.getItem('resume_text') || ''
-    jobDesc.value = localStorage.getItem('job_desc_text') || ''
-})
-
-watch(resume, (newVal) => localStorage.setItem('resume_text', newVal))
-watch(jobDesc, (newVal) => localStorage.setItem('job_desc_text', newVal))
+const { formResume, formJobDesc } = storeToRefs(analysisStore)
 
 const submitAnalysis = async () => {
-    await analysisStore.analyze({ resume: resume.value, jobDesc: jobDesc.value })
-    emit('analyze', { resume: resume.value, jobDesc: jobDesc.value })
+    await analysisStore.analyze({
+      resume: formResume.value,
+      jobDesc: formJobDesc.value
+    })
+
+    emit('analyzed', {
+      resume: formResume.value,
+      jobDesc: formJobDesc.value
+    })
 }
 </script>
