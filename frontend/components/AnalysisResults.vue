@@ -83,7 +83,7 @@ import PaymentModal from './PaymentModal.vue'
 const emit = defineEmits(['optimize'])
 
 const analysisStore = useAnalysisStore()
-const { score, missingKeywords, aiSuggestion } = storeToRefs(analysisStore)
+const { score, missingKeywords, aiSuggestion, optimizedResume, optimizing } = storeToRefs(analysisStore)
 const { user } = storeToRefs(useUserStore())
 
 const isPaymentModalVisible = ref(false)

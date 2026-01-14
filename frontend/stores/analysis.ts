@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import {computed, ComputedRef, ref} from 'vue'
+import {computed, ref} from 'vue'
 import { toast } from 'vue-sonner'
 
 export const useAnalysisStore = defineStore('analysis', () => {
@@ -79,8 +79,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
                 body: {
-                    resume: analyzedResume.value,
-                    job_desc: currentJobDesc.value,
+                    resume: formResume.value,
+                    job_desc: formJobDesc.value,
                     missing_keywords: missingKeywords,
                 }
             })

@@ -88,6 +88,7 @@ Output STRICT JSON:
 
 	result.OriginalResume = resume
 	result.OriginalJobDesc = jobDesc
+
 	return &result, nil
 }
 

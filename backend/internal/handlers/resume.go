@@ -259,6 +259,13 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	user, err := h.userRepo.GetUserByID(userID)
+	if err != nil {
+		logger.Error(r.Context(), "get_user_by_id_error", err)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	slog.InfoContext(r.Context(), "resume_optimization_started",
 		slog.String("user_id", userID.String()),
 	)
@@ -365,6 +372,20 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 
 		http.Error(w, "Failed to generate optimized resume", http.StatusInternalServerError)
 		return
+	}
+
+	if len(user.LastAnalysisResult) > 0 {
+		var lastAnalysisResult models.LastAnalysis
+		err = json.Unmarshal(user.LastAnalysisResult, &lastAnalysisResult)
+		if err != nil {
+			logger.Error(r.Context(), "unmarshal_last_analysis_result_failed", err)
+		} else {
+			lastAnalysisResult.OptimizedResume = optimizedResume
+			err = h.userRepo.UpdateLastAnalysis(userID, &lastAnalysisResult)
+			if err != nil {
+				logger.Error(r.Context(), "update_last_analysis_failed", err)
+			}
+		}
 	}
 
 	slog.InfoContext(r.Context(), "resume_optimization_success",

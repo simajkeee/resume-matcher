@@ -94,5 +94,6 @@ func AuthMiddleware(authService auth.Service) func(http.Handler) http.Handler {
 // GetUserID retrieves the user ID from the request context
 func GetUserID(r *http.Request) (uuid.UUID, bool) {
 	userID, ok := r.Context().Value(UserIDKey).(uuid.UUID)
+
 	return userID, ok
 }
