@@ -13,7 +13,7 @@
           v-model="formResume"
           rows="12"
           :maxlength="MAX_RESUME_LENGTH"
-          class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
+          class="w-full rounded-lg border-slate-200 focus:border-green-500 focus:ring-green-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
           placeholder="Paste your resume text here..."
         ></textarea>
       </div>
@@ -29,7 +29,7 @@
           v-model="formJobDesc"
           rows="12"
           :maxlength="MAX_JOB_DESC_LENGTH"
-          class="w-full rounded-lg border-slate-200 focus:border-indigo-500 focus:ring-indigo-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
+          class="w-full rounded-lg border-slate-200 focus:border-green-500 focus:ring-green-500 shadow-sm p-3 text-sm bg-slate-50 text-slate-900"
           placeholder="Paste the job description here..."
         ></textarea>
       </div>
@@ -39,7 +39,7 @@
       <button
         type="submit"
         :disabled="loading"
-        class="inline-flex items-center px-8 py-3 border border-transparent text-base font-medium rounded-full shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center px-8 py-3 border border-transparent text-base font-medium rounded-full shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all duration-200 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <span v-if="loading" class="mr-2">
             <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">

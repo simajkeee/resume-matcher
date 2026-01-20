@@ -9,7 +9,7 @@
           <button @click="openLogin" class="text-gray-600 hover:text-gray-900 px-4 py-2 text-sm font-medium transition-colors mr-2">
             Login
           </button>
-          <button @click="openSignup" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+          <button @click="openSignup" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
             Sign Up
           </button>
         </div>
@@ -32,9 +32,9 @@
             <!-- User Profile -->
             <div class="flex items-center gap-3 group cursor-pointer relative">
                <div class="flex flex-col items-end">
-                  <span class="text-sm font-semibold text-gray-800 leading-none group-hover:text-indigo-600 transition-colors">{{ user?.username || user?.email?.split('@')[0] }}</span>
+                  <span class="text-sm font-semibold text-gray-800 leading-none group-hover:text-green-600 transition-colors">{{ user?.username || user?.email?.split('@')[0] }}</span>
                </div>
-               <div class="h-8 w-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold ring-2 ring-white shadow-sm group-hover:ring-indigo-100 transition-all">
+               <div class="h-8 w-8 rounded-full bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white text-xs font-bold ring-2 ring-white shadow-sm group-hover:ring-green-100 transition-all">
                   {{ (user?.username?.[0] || user?.email?.[0] || 'U').toUpperCase() }}
                </div>
                

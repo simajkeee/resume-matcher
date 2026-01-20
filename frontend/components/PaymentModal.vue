@@ -8,9 +8,9 @@
       </button>
 
       <!-- Header -->
-      <div class="bg-indigo-600 text-white p-5 text-center">
+      <div class="bg-green-600 text-white p-5 text-center">
         <h2 class="text-xl font-bold mb-1">Elevate Your Career with AI Precision</h2>
-        <p class="text-indigo-100 text-sm">Unlock the full potential of your resume</p>
+        <p class="text-green-100 text-sm">Unlock the full potential of your resume</p>
       </div>
 
       <!-- Body -->
@@ -18,19 +18,19 @@
         <!-- Benefits List -->
         <ul class="space-y-2 text-sm">
           <li class="flex items-start gap-2.5">
-            <div class="bg-indigo-100 p-0.5 rounded-full text-indigo-600 mt-0.5">
+            <div class="bg-green-100 p-0.5 rounded-full text-green-600 mt-0.5">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </div>
             <span class="text-slate-700 font-medium">Deep ATS keyword matching</span>
           </li>
           <li class="flex items-start gap-2.5">
-             <div class="bg-indigo-100 p-0.5 rounded-full text-indigo-600 mt-0.5">
+             <div class="bg-green-100 p-0.5 rounded-full text-green-600 mt-0.5">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </div>
             <span class="text-slate-700 font-medium">Tailored bullet points for the specific job</span>
           </li>
           <li class="flex items-start gap-2.5">
-             <div class="bg-indigo-100 p-0.5 rounded-full text-indigo-600 mt-0.5">
+             <div class="bg-green-100 p-0.5 rounded-full text-green-600 mt-0.5">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
             </div>
             <span class="text-slate-700 font-medium">3x higher interview chance</span>
@@ -42,8 +42,8 @@
           <p class="text-slate-500 text-xs text-center">Special New Year Offer (5 tokens = 1 optimization)</p>
 
           <!-- Single Tier: $20.26 (New Year Starter Pack) -->
-          <div class="p-4 rounded-lg border-2 border-indigo-500 bg-gradient-to-br from-indigo-50 to-violet-50 relative shadow-md">
-            <span class="absolute -top-2 left-4 px-2 py-0.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-[10px] font-semibold rounded-full">New Year Starter Pack</span>
+          <div class="p-4 rounded-lg border-2 border-green-500 bg-gradient-to-br from-green-50 to-emerald-50 relative shadow-md">
+            <span class="absolute -top-2 left-4 px-2 py-0.5 bg-gradient-to-r from-green-600 to-emerald-600 text-white text-[10px] font-semibold rounded-full">New Year Starter Pack</span>
             <div class="flex items-center justify-between mt-1">
               <div>
                 <p class="font-bold text-slate-900 text-base">60 Tokens</p>
@@ -71,7 +71,7 @@
         <button
           @click="startPayment"
           :disabled="loading"
-          class="w-full py-2.5 px-4 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-bold rounded-lg shadow-lg hover:shadow-xl transform transition-all active:scale-[0.98] flex justify-center items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          class="w-full py-2.5 px-4 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white font-bold rounded-lg shadow-lg hover:shadow-xl transform transition-all active:scale-[0.98] flex justify-center items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span v-if="loading" class="mr-2 animate-spin">
              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>

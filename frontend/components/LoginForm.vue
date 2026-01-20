@@ -10,7 +10,7 @@
       <Password name="password" :feedback="false" toggleMask class="w-full" :inputClass="'w-full'" placeholder="••••••••" />
       <Message v-if="$form.password?.invalid" severity="error" size="small" variant="simple">{{ $form.password.error.message }}</Message>
       <div class="flex justify-end mt-1">
-        <a href="#" @click.prevent="$emit('forgot-password')" class="text-xs text-blue-600 hover:text-blue-800 font-medium">Forgot your password? Reset</a>
+        <a href="#" @click.prevent="$emit('forgot-password')" class="text-xs text-green-600 hover:text-green-800 font-medium">Forgot your password? Reset</a>
       </div>
     </div>
     
