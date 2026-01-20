@@ -16,6 +16,7 @@ type LastAnalysis struct {
 	MissingKeywords    []string `json:"missing_keywords"`
 	AISuggestion       string   `json:"ai_suggestions"`
 	OptimizedResume    string   `json:"optimized_resume"`
+	ReadyToOptimize    bool     `json:"ready_to_optimize"`
 }
 
 // User represents a user in our system
@@ -39,6 +40,19 @@ type User struct {
 	DailyActionCount    uint           `gorm:"default:0" json:"daily_action_count"`
 	DailyActionResetAt  time.Time      `gorm:"default:CURRENT_TIMESTAMP" json:"daily_action_reset_at"`
 	LastAnalysisResult  datatypes.JSON `gorm:"type:jsonb;default:null" json:"last_analysis_result"`
+}
+
+func (u *User) GetLastAnalysisResult() (*LastAnalysis, error) {
+	if len(u.LastAnalysisResult) == 0 {
+		return nil, nil
+	}
+
+	var la LastAnalysis
+	if err := json.Unmarshal(u.LastAnalysisResult, &la); err != nil {
+		return nil, err
+	}
+
+	return &la, nil
 }
 
 // UserRepository defines the interface for user data operations
@@ -364,7 +378,7 @@ func (r *DBUserRepository) CheckVelocityLimit(id uuid.UUID) error {
 		timeSinceLastAction := time.Since(*user.LastActionAt)
 		if timeSinceLastAction < VelocityLimitSecs*time.Second {
 			return &VelocityLimitError{
-				WaitSeconds: int(VelocityLimitSecs - int(timeSinceLastAction.Seconds())),
+				WaitSeconds: VelocityLimitSecs - int(timeSinceLastAction.Seconds()),
 			}
 		}
 	}

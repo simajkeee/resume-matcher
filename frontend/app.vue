@@ -24,6 +24,7 @@ useHead({
   ]
 })
 
+const authReady = ref(false)
 const userStore = useUserStore()
 const analysisStore = useAnalysisStore()
 

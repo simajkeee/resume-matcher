@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div v-if="userStore.isAuthFinished">
     <AnalysisForm
         :loading="analysisStore.loading"
         @analyzed="updateUsersDetails"

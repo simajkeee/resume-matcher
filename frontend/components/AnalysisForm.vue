@@ -54,9 +54,12 @@
 </template>
 
 <script setup lang="ts">
+import { toast } from 'vue-sonner'
+
 const MAX_RESUME_LENGTH = 50000
 const MAX_JOB_DESC_LENGTH = 30000
 
+const userStore = useUserStore()
 const analysisStore = useAnalysisStore()
 
 const props = defineProps<{
@@ -69,17 +72,18 @@ const emit = defineEmits<{
   (e: 'analyzed', payload: { resume: string; jobDesc: string }): void
 }>()
 
-const { formResume, formJobDesc } = storeToRefs(analysisStore)
+const { formResume, formJobDesc, analyzeReady } = storeToRefs(analysisStore)
 
 const submitAnalysis = async () => {
-    await analysisStore.analyze({
-      resume: formResume.value,
-      jobDesc: formJobDesc.value
-    })
+  if (userStore.isLoggedIn && !analyzeReady.value)  {
+    return toast.info('Please update resume or job descriptions to optimize')
+  }
 
-    emit('analyzed', {
-      resume: formResume.value,
-      jobDesc: formJobDesc.value
-    })
+  await analysisStore.analyze(formResume.value, formJobDesc.value)
+
+  emit('analyzed', {
+    resume: formResume.value,
+    jobDesc: formJobDesc.value
+  })
 }
 </script>

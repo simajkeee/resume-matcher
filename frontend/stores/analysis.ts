@@ -14,17 +14,25 @@ export const useAnalysisStore = defineStore('analysis', () => {
     const analyzedResume = ref('')
     const analyzedJobDesc = ref('')
 
+    const optimizeResume = ref('')
+    const optimizeJobDesc = ref('')
+
     const loading = ref(false)
     const optimizing = ref(false)
-    const results = ref<any>(null)
     const optimizedResume = ref<string | null>(null)
     const showPaymentModal = ref(false)
 
     const formResumeTrimmed = computed(() => formResume.value.trim())
     const formJobDescTrimmed = computed(() => formJobDesc.value.trim())
-    const inputsChanged = computed(() =>
+
+    const analyzeReady = computed(() =>
         formResumeTrimmed.value && formJobDescTrimmed.value
             && (formResumeTrimmed.value !== analyzedResume.value || formJobDescTrimmed.value !== analyzedJobDesc.value)
+    )
+
+    const optimizeReady = computed(() =>
+        formResumeTrimmed.value && formJobDescTrimmed.value
+            && (formResumeTrimmed.value !== optimizeResume.value || formJobDescTrimmed.value !== optimizeJobDesc.value)
     )
 
     const handleApiError = (err: any, defaultMsg: string) => {
@@ -53,10 +61,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
         toast.error(errorMessage)
     }
 
-    const analyze = async ({ resume, jobDesc }: { resume: string; jobDesc: string }) => {
+    const analyze = async (resume: string, jobDesc : string) => {
         loading.value = true
-        analyzedResume.value = resume
-        analyzedJobDesc.value = jobDesc
 
         try {
             const data: any = await apiFetch('/analyze', {
@@ -64,7 +70,12 @@ export const useAnalysisStore = defineStore('analysis', () => {
                 body: { resume, job_desc: jobDesc }
             })
 
-            results.value = data
+            analyzedResume.value = resume.trim()
+            analyzedJobDesc.value = jobDesc.trim()
+
+            score.value = data.score
+            missingKeywords.value = data.missing_keywords
+            aiSuggestion.value = data.suggestion
         } catch (err: any) {
             handleApiError(err, 'Analysis failed')
         } finally {
@@ -72,20 +83,22 @@ export const useAnalysisStore = defineStore('analysis', () => {
         }
     }
 
-    const optimize = async () => {
+    const optimize = async (resume: string, jobDesc : string) => {
         optimizing.value = true
         try {
-            const missingKeywords = results.value?.missing_keywords || []
             const data: any = await apiFetch('/optimize', {
                 method: 'POST',
                 body: {
                     resume: formResume.value,
                     job_desc: formJobDesc.value,
-                    missing_keywords: missingKeywords,
+                    missing_keywords: missingKeywords.value,
                 }
             })
+
+            optimizeResume.value = resume.trim()
+            optimizeJobDesc.value = jobDesc.trim()
+
             optimizedResume.value = data.optimized_resume
-            localStorage.setItem('optimized_resume_text', data.optimized_resume)
         } catch (err: any) {
             handleApiError(err, 'Optimization failed')
         } finally {
@@ -98,6 +111,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
             score.value = 0
             missingKeywords.value = null
             aiSuggestion.value = ''
+            optimizedResume.value = ''
             return
         }
 
@@ -106,22 +120,40 @@ export const useAnalysisStore = defineStore('analysis', () => {
         score.value = lastAnalysisResult.score
         missingKeywords.value = lastAnalysisResult.missing_keywords
         aiSuggestion.value = lastAnalysisResult.ai_suggestions
+        optimizedResume.value = lastAnalysisResult.optimized_resume
     }
 
     return {
         formResume,
         formJobDesc,
+
+        analyzedResume,
+        analyzedJobDesc,
+        optimizeResume,
+        optimizeJobDesc,
+
         score,
         missingKeywords,
         aiSuggestion,
         optimizedResume,
         loading,
         optimizing,
-        results,
-        inputsChanged,
         showPaymentModal,
+        analyzeReady,
+        optimizeReady,
         analyze,
         optimize,
         restoreState
+    }
+}, {
+    persist: {
+        pick: [
+            'formResume',
+            'formJobDesc',
+            'analyzedResume',
+            'analyzedJobDesc',
+            'optimizeResume',
+            'optimizeJobDesc',
+        ]
     }
 })

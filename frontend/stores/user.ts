@@ -3,6 +3,7 @@ import { LastAnalysisResult, User } from "../types/auth";
 import { ProfileResponse } from "../types/apiResponse";
 
 export const useUserStore = defineStore('user', () => {
+    const isAuthFinished = ref(false)
     const isLoggedIn = ref(false)
     const config = useRuntimeConfig()
 
@@ -66,6 +67,8 @@ export const useUserStore = defineStore('user', () => {
                 await fetchUser()
             } catch (e) {
                 logout()
+            } finally {
+                isAuthFinished.value = true
             }
         }
     }
@@ -143,6 +146,14 @@ export const useUserStore = defineStore('user', () => {
         }
     }
 
+    // const areResumeOrJobDescriptionsSameAsUsers = (resume: string, jobDescription: string) => {
+    //     if (!userLastAnalysis.value) {
+    //         return false;
+    //     }
+    //
+    //
+    // }
+
     return {
         isLoggedIn,
         user,
@@ -150,6 +161,7 @@ export const useUserStore = defineStore('user', () => {
         login,
         logout,
         fetchAccessToken,
+        isAuthFinished,
         initAuth,
         signup,
         resendVerification,

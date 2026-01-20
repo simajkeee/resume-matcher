@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -43,6 +45,7 @@ func validateInputLengths(w http.ResponseWriter, r *http.Request, resume, jobDes
 			slog.Int("max_length", maxResumeLength),
 		)
 		http.Error(w, fmt.Sprintf("Resume exceeds maximum length of %d characters", maxResumeLength), http.StatusBadRequest)
+
 		return false
 	}
 	if jobDescLen > maxJobDescLength {
@@ -51,12 +54,21 @@ func validateInputLengths(w http.ResponseWriter, r *http.Request, resume, jobDes
 			slog.Int("max_length", maxJobDescLength),
 		)
 		http.Error(w, fmt.Sprintf("Job description exceeds maximum length of %d characters", maxJobDescLength), http.StatusBadRequest)
+
 		return false
 	}
+
 	return true
 }
 
 func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
+	user, err := h.getUserById(w, r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	userID := user.ID
+
 	var req hModels.ResumeJobRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
@@ -78,10 +90,27 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, ok := middleware.GetUserID(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
+	lastAnalysisResult, err := user.GetLastAnalysisResult()
+	if err != nil {
+		logger.Error(r.Context(), "unmarshal_last_analysis_result_failed", err)
+	}
+
+	if lastAnalysisResult != nil && len(lastAnalysisResult.FormResume) > 0 && len(lastAnalysisResult.FormJobDescription) > 0 {
+		if h.stringsAreEqual(lastAnalysisResult.FormResume, req.Resume) &&
+			h.stringsAreEqual(lastAnalysisResult.FormJobDescription, req.JobDesc) {
+			slog.InfoContext(r.Context(), "resume_analysis_skipped",
+				slog.String("user_id", userID.String()),
+			)
+
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(&llm.AnalysisResult{
+				Score:           lastAnalysisResult.Score,
+				MissingKeywords: lastAnalysisResult.MissingKeywords,
+				Suggestion:      lastAnalysisResult.AISuggestion,
+			})
+
+			return
+		}
 	}
 
 	slog.InfoContext(r.Context(), "resume_analysis_started",
@@ -212,13 +241,25 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = h.userRepo.UpdateLastAnalysis(userID, &models.LastAnalysis{
-		FormResume:         req.Resume,
-		FormJobDescription: req.JobDesc,
-		Score:              result.Score,
-		MissingKeywords:    result.MissingKeywords,
-		AISuggestion:       result.Suggestion,
-	})
+	if lastAnalysisResult == nil {
+		lastAnalysisResult = &models.LastAnalysis{
+			FormResume:         req.Resume,
+			FormJobDescription: req.JobDesc,
+			Score:              result.Score,
+			MissingKeywords:    result.MissingKeywords,
+			AISuggestion:       result.Suggestion,
+			ReadyToOptimize:    true,
+		}
+	} else {
+		lastAnalysisResult.FormResume = req.Resume
+		lastAnalysisResult.FormJobDescription = req.JobDesc
+		lastAnalysisResult.Score = result.Score
+		lastAnalysisResult.MissingKeywords = result.MissingKeywords
+		lastAnalysisResult.AISuggestion = result.Suggestion
+		lastAnalysisResult.ReadyToOptimize = true
+	}
+
+	err = h.userRepo.UpdateLastAnalysis(userID, lastAnalysisResult)
 	if err != nil {
 		logger.Error(r.Context(), "update_last_analysis_failed", err)
 	}
@@ -232,6 +273,13 @@ func (h *ResumeHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) {
+	user, err := h.getUserById(w, r)
+	if err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	userID := user.ID
+
 	var req hModels.OptimizeRequest
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "application/json" {
@@ -253,16 +301,14 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	userID, ok := middleware.GetUserID(r)
-	if !ok {
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
-		return
+	lastAnalysisResult, err := user.GetLastAnalysisResult()
+	if err != nil {
+		logger.Error(r.Context(), "unmarshal_last_analysis_result_failed", err)
 	}
 
-	user, err := h.userRepo.GetUserByID(userID)
-	if err != nil {
-		logger.Error(r.Context(), "get_user_by_id_error", err)
-		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+	if lastAnalysisResult != nil && !lastAnalysisResult.ReadyToOptimize {
+		slog.InfoContext(r.Context(), "resume_optimization_skipped")
+		http.Error(w, "Resume can't be optimized. Run the analysis.", http.StatusBadRequest)
 		return
 	}
 
@@ -322,7 +368,7 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 
 	if err := h.paymentRepo.CreateCreditTransaction(
 		userID,
-		-int(optimizationCost),
+		-optimizationCost,
 		"usage",
 		operationID,
 		"Resume optimization",
@@ -374,17 +420,12 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if len(user.LastAnalysisResult) > 0 {
-		var lastAnalysisResult models.LastAnalysis
-		err = json.Unmarshal(user.LastAnalysisResult, &lastAnalysisResult)
+	if lastAnalysisResult != nil {
+		lastAnalysisResult.OptimizedResume = optimizedResume
+		lastAnalysisResult.ReadyToOptimize = false
+		err = h.userRepo.UpdateLastAnalysis(userID, lastAnalysisResult)
 		if err != nil {
-			logger.Error(r.Context(), "unmarshal_last_analysis_result_failed", err)
-		} else {
-			lastAnalysisResult.OptimizedResume = optimizedResume
-			err = h.userRepo.UpdateLastAnalysis(userID, &lastAnalysisResult)
-			if err != nil {
-				logger.Error(r.Context(), "update_last_analysis_failed", err)
-			}
+			logger.Error(r.Context(), "update_last_analysis_failed", err)
 		}
 	}
 
@@ -395,4 +436,32 @@ func (h *ResumeHandler) OptimizeHandler(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(map[string]string{
 		"optimized_resume": optimizedResume,
 	})
+}
+
+func (h *ResumeHandler) stringsAreEqual(str1, str2 string) bool {
+	return h.hashString(str1) == h.hashString(str2)
+}
+
+func (h *ResumeHandler) hashString(str string) string {
+	hs := sha256.Sum256([]byte(str))
+
+	return fmt.Sprintf("%x", hs)
+}
+
+func (h *ResumeHandler) getUserById(w http.ResponseWriter, r *http.Request) (*models.User, error) {
+	userID, ok := middleware.GetUserID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return nil, errors.New("unauthorized")
+	}
+
+	user, err := h.userRepo.GetUserByID(userID)
+	if err != nil {
+		logger.Error(r.Context(), "get_user_by_id_error", err)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+
+		return nil, err
+	}
+
+	return user, nil
 }

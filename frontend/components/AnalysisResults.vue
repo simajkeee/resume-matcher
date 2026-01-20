@@ -34,6 +34,7 @@
     </div>
 
     <!-- Optimization Section -->
+    {{ optimizedResume ? optimizedResume.length : 0 }}
     <div id="optimization-container" class="mt-8">
         <div v-if="!optimizedResume" class="text-center">
              <button
@@ -77,13 +78,24 @@
 <script setup lang="ts">
 import {computed, ref} from 'vue'
 import { storeToRefs } from 'pinia'
+import { toast } from "vue-sonner";
 
 import PaymentModal from './PaymentModal.vue'
 
 const emit = defineEmits(['optimize'])
 
 const analysisStore = useAnalysisStore()
-const { score, missingKeywords, aiSuggestion, optimizedResume, optimizing } = storeToRefs(analysisStore)
+const {
+  formResume,
+  formJobDesc,
+  score,
+  missingKeywords,
+  aiSuggestion,
+  optimizedResume,
+  optimizing,
+  analyzeReady,
+  optimizeReady
+} = storeToRefs(analysisStore)
 const { user } = storeToRefs(useUserStore())
 
 const isPaymentModalVisible = ref(false)
@@ -104,13 +116,20 @@ const scoreColorText = computed(() => {
 })
 
 const handleOptimize = async () => {
-    if (user.value && user.value.credits > 0) {
-      await analysisStore.optimize()
-      emit('optimize')
-
+    if (user.value.credits === 0) {
+      isPaymentModalVisible.value = true
       return
     }
 
-    isPaymentModalVisible.value = true
+    if (analyzeReady.value) {
+      return toast.info('New version of resume or job description is provided. To continue, please re-analyze the resume and job description.')
+    }
+
+    // if (optimizeReady.value === false) {
+    //   return toast.info('Please update resume or job descriptions to analyze')
+    // }
+
+    await analysisStore.optimize(formResume.value, formJobDesc.value)
+    emit('optimize')
 }
 </script>

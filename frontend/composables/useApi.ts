@@ -13,6 +13,7 @@ export const useApi = () => {
                     headers['Authorization'] = `Bearer ${token}`
                 }
             }
+
             return headers
         }
 
