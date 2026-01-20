@@ -23,19 +23,19 @@
       <div class="mt-4 text-center text-sm text-gray-600">
         <template v-if="mode === 'login'">
             Don't have an account?
-            <a href="#" @click.prevent="mode = 'signup'" class="text-blue-600 hover:underline">
+            <a href="#" @click.prevent="mode = 'signup'" class="text-green-600 hover:underline">
                 Sign up
             </a>
         </template>
         <template v-else-if="mode === 'signup'">
             Already have an account?
-            <a href="#" @click.prevent="mode = 'login'" class="text-blue-600 hover:underline">
+            <a href="#" @click.prevent="mode = 'login'" class="text-green-600 hover:underline">
                 Login
             </a>
         </template>
         <template v-else>
             Remember your password?
-            <a href="#" @click.prevent="mode = 'login'" class="text-blue-600 hover:underline">
+            <a href="#" @click.prevent="mode = 'login'" class="text-green-600 hover:underline">
                 Login
             </a>
         </template>

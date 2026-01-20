@@ -73,9 +73,16 @@ const emit = defineEmits<{
 }>()
 
 const { formResume, formJobDesc, analyzeReady } = storeToRefs(analysisStore)
+const { isLoggedIn, hasTokens } = storeToRefs(userStore)
 
 const submitAnalysis = async () => {
-  if (userStore.isLoggedIn && !analyzeReady.value)  {
+  if (!hasTokens.value) {
+    analysisStore.triggerPaymentModal()
+
+    return
+  }
+
+  if (isLoggedIn.value && !analyzeReady.value)  {
     return toast.info('Please update resume or job descriptions to optimize')
   }
 

@@ -4,7 +4,6 @@ import { ProfileResponse } from "../types/apiResponse";
 
 export const useUserStore = defineStore('user', () => {
     const isAuthFinished = ref(false)
-    const isLoggedIn = ref(false)
     const config = useRuntimeConfig()
 
     const userLastAnalysis = computed(() => user.value && user.value.last_analysis_result ? {
@@ -16,6 +15,9 @@ export const useUserStore = defineStore('user', () => {
         optimized_resume: user.value.last_analysis_result.optimized_resume ?? '',
     } as LastAnalysisResult : null)
 
+    const isLoggedIn = computed(() => user.value && user.value.id !== null)
+    const hasTokens = computed(() => (user.value?.daily_credits ?? 0) > 0 || (user.value?.credits ?? 0) > 0)
+
     const login = async (loginData: any) => {
         try {
             const data: any = await $fetch(`${config.public.apiBase}/auth/login`, {
@@ -24,7 +26,6 @@ export const useUserStore = defineStore('user', () => {
                 credentials: 'include'
             })
 
-            isLoggedIn.value = true
             localStorage.setItem('access_token', data.token)
             await fetchUser()
 
@@ -36,14 +37,16 @@ export const useUserStore = defineStore('user', () => {
     }
 
     const fetchAccessToken = async () => {
-        const data = await $fetch(`${config.public.apiBase}/auth/refresh`, {
+        const { token } = await $fetch(`${config.public.apiBase}/auth/refresh`, {
             credentials: 'include',
             method: 'POST',
         })
-        if (data) {
-            isLoggedIn.value = true
-            localStorage.setItem('access_token', data.token)
+
+        if (!token) {
+            throw new Error('Failed to fetch access token')
         }
+
+        localStorage.setItem('access_token', token)
     }
 
     const logout = async () => {
@@ -53,7 +56,7 @@ export const useUserStore = defineStore('user', () => {
                 credentials: 'include'
             })
 
-            isLoggedIn.value = false
+            user.value = null
             localStorage.removeItem('access_token')
         } catch (e) {
             console.error("Logout failed on server", e)
@@ -155,9 +158,10 @@ export const useUserStore = defineStore('user', () => {
     // }
 
     return {
-        isLoggedIn,
         user,
         userLastAnalysis,
+        isLoggedIn,
+        hasTokens,
         login,
         logout,
         fetchAccessToken,

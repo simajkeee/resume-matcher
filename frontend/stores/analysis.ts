@@ -46,8 +46,9 @@ export const useAnalysisStore = defineStore('analysis', () => {
         } else if (statusCode === 401) {
             errorMessage = "To continue analyzing your resume, please login."
         } else if (statusCode === 402) {
-            errorMessage = "You've run out of credits. Purchase tokens to continue analyzing and optimizing your resume."
-            showPaymentModal.value = true
+            triggerPaymentModal()
+
+            return
         } else if (statusCode === 403) {
             errorMessage = "You have reached your daily limit of 5 analyses."
         } else if (statusCode === 429) {
@@ -59,6 +60,12 @@ export const useAnalysisStore = defineStore('analysis', () => {
         }
 
         toast.error(errorMessage)
+    }
+
+    const triggerPaymentModal = (msg = "You've run out of credits. Purchase tokens to continue analyzing and optimizing your resume.") => {
+        showPaymentModal.value = true
+
+        toast.error(msg)
     }
 
     const analyze = async (resume: string, jobDesc : string) => {
@@ -138,12 +145,14 @@ export const useAnalysisStore = defineStore('analysis', () => {
         optimizedResume,
         loading,
         optimizing,
-        showPaymentModal,
         analyzeReady,
         optimizeReady,
+        showPaymentModal,
+
         analyze,
         optimize,
-        restoreState
+        restoreState,
+        triggerPaymentModal,
     }
 }, {
     persist: {
